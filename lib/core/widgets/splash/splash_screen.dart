@@ -1,9 +1,11 @@
 import 'dart:async';
+
 import 'package:depi_final_project/core/constants/app_constants.dart';
-import 'package:depi_final_project/core/routing/app_router.dart';
 import 'package:depi_final_project/core/theme/app_colors.dart';
+import 'package:depi_final_project/features/authentication/authentication/logic/cubit/auth_cubit.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -18,11 +20,15 @@ class _SplashScreenState extends State<SplashScreen> {
   @override
   void initState() {
     super.initState();
-    _timer = Timer(const Duration(milliseconds: 1500), () {
-      if (mounted) {
-        context.go(AppRoutes.pharmacyDiscovery);
-      }
-    });
+    _timer = Timer(const Duration(milliseconds: 1500), _routeBySession);
+  }
+
+  /// Restores the Firebase session and opens the right screen:
+  /// login, email verification, customer home, or pharmacy pending/home.
+  Future<void> _routeBySession() async {
+    final destination = await context.read<AuthCubit>().checkSession();
+    if (!mounted) return;
+    context.go(destination.route);
   }
 
   @override

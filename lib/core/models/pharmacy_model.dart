@@ -13,6 +13,8 @@ class PharmacyModel {
   final double latitude;
   final double longitude;
   final String? imageUrl;
+  final String? licenseUrl;
+  final String? rejectionReason;
   final PharmacyStatus approvalStatus;
   final bool isActive;
   final DateTime createdAt;
@@ -28,6 +30,8 @@ class PharmacyModel {
     required this.latitude,
     required this.longitude,
     this.imageUrl,
+    this.licenseUrl,
+    this.rejectionReason,
     required this.approvalStatus,
     required this.isActive,
     required this.createdAt,
@@ -50,6 +54,8 @@ class PharmacyModel {
       latitude: (location[FirestoreFields.latitude] as num).toDouble(),
       longitude: (location[FirestoreFields.longitude] as num).toDouble(),
       imageUrl: map[FirestoreFields.imageUrl] as String?,
+      licenseUrl: map[FirestoreFields.licenseUrl] as String?,
+      rejectionReason: map[FirestoreFields.rejectionReason] as String?,
       approvalStatus: PharmacyStatus.values.firstWhere(
         (e) => e.value == map[FirestoreFields.approvalStatus],
       ),
@@ -71,6 +77,8 @@ class PharmacyModel {
         FirestoreFields.longitude: longitude,
       },
       FirestoreFields.imageUrl: imageUrl,
+      FirestoreFields.licenseUrl: licenseUrl,
+      FirestoreFields.rejectionReason: rejectionReason,
       FirestoreFields.approvalStatus: approvalStatus.value,
       FirestoreFields.isActive: isActive,
       FirestoreFields.createdAt: Timestamp.fromDate(createdAt),
