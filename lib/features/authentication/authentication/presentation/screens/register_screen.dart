@@ -79,7 +79,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
     final location = _location;
     final license = _license;
-    if (location == null || license == null) return; // guarded by validators
+    if (location == null) return; // guarded by validators
 
     cubit.registerPharmacy(
       RegisterPharmacyParams(
@@ -89,8 +89,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
         address: _addressController.text,
         latitude: location.latitude,
         longitude: location.longitude,
-        licenseBytes: license.bytes,
-        licenseFileName: license.name,
+        licenseBytes: license?.bytes,
+        licenseFileName: license?.name,
       ),
     );
   }

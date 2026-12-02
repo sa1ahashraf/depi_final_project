@@ -40,6 +40,16 @@ class AuthErrorMapper {
       }
       return 'حدث خطأ في المصادقة (${error.code})';
     }
+    if (error is FirebaseException) {
+      switch (error.code) {
+        case 'permission-denied':
+          return 'ليس لديك صلاحية الوصول إلى بيانات الحساب، تواصل مع الدعم';
+        case 'unavailable':
+        case 'deadline-exceeded':
+        case 'network-request-failed':
+          return 'تعذر الاتصال بالخادم، تحقق من الإنترنت ثم حاول مرة أخرى';
+      }
+    }
     return 'حدث خطأ غير متوقع، حاول مرة أخرى';
   }
 }

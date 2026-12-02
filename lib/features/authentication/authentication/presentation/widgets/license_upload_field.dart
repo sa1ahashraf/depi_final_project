@@ -29,8 +29,6 @@ class LicenseUploadField extends FormField<PickedLicense> {
     required ValueChanged<PickedLicense?> onChanged,
     bool enabled = true,
   }) : super(
-         validator: (value) =>
-             value == null ? 'ارفع ملف ترخيص مزاولة المهنة (PDF)' : null,
          builder: (state) => _LicenseBox(
            state: state,
            enabled: enabled,
@@ -96,8 +94,8 @@ class _LicenseBox extends StatelessWidget {
       children: [
         const AuthFieldLabel(
           label: 'تصريح مزاولة مهنة الصيدلة',
-          requiredBadge: '(PDF) إجباري',
-          sideHint: 'مستند رسمي معتمد',
+          required: false,
+          sideHint: 'اختياري - PDF',
         ),
         const SizedBox(height: AppDimensions.spacingSmall),
         InkWell(
@@ -131,7 +129,7 @@ class _LicenseBox extends StatelessWidget {
                         ),
                         const SizedBox(height: 10),
                         Text(
-                          'اضغط لرفع ملف الترخيص (PDF)',
+                          'اضغط لإرفاق ملف الترخيص (PDF)',
                           style: textTheme.labelLarge,
                         ),
                         const SizedBox(height: 4),
