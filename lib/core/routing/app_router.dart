@@ -3,8 +3,11 @@ import 'package:depi_final_project/features/authentication/authentication/presen
 import 'package:depi_final_project/features/authentication/authentication/presentation/screens/login_screen.dart';
 import 'package:depi_final_project/features/authentication/authentication/presentation/screens/pharmacy_pending_screen.dart';
 import 'package:depi_final_project/features/authentication/authentication/presentation/screens/register_screen.dart';
+import 'package:depi_final_project/features/authentication/authentication/data/models/auth_destination.dart';
+import 'package:depi_final_project/features/authentication/authentication/logic/cubit/auth_cubit.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:depi_final_project/core/widgets/splash/splash_screen.dart';
@@ -124,15 +127,50 @@ class AppRouter {
 
   /// Screens that can be opened without a signed-in user.
   static bool _isPublic(String location) =>
-      location == '/' || location.startsWith(AppRoutes.auth);
+      location == '/' ||
+      location == AppRoutes.login ||
+      location == AppRoutes.register ||
+      location == AppRoutes.forgotPassword;
 
-  /// Signed-out users are sent to the login screen for every private route.
+  /// Requires a resolved account before opening role-specific destinations.
   static String? _authGuard(BuildContext context, GoRouterState state) {
-    if (_isPublic(state.matchedLocation)) return null;
+    final location = state.matchedLocation;
+    if (_isPublic(location)) return null;
+
+    final User? user;
     try {
-      if (FirebaseAuth.instance.currentUser == null) return AppRoutes.login;
-    } catch (_) {
-      // Firebase isn't initialised (e.g. widget tests) → don't block.
+      user = FirebaseAuth.instance.currentUser;
+    } on FirebaseException {
+      return AppRoutes.login;
+    }
+    if (user == null) return AppRoutes.login;
+
+    final destination = context.read<AuthCubit>().state.destination;
+    if (destination == null) return '/';
+    if (destination == AuthDestination.unauthenticated) return AppRoutes.login;
+    if (destination == AuthDestination.verifyEmail) {
+      return location == AppRoutes.verifyEmail ? null : AppRoutes.verifyEmail;
+    }
+    if (location == AppRoutes.verifyEmail) return destination.route;
+
+    if (location == AppRoutes.pharmacyPending) {
+      return destination == AuthDestination.pharmacyPending ||
+              destination == AuthDestination.pharmacyRejected
+          ? null
+          : destination.route;
+    }
+    if (location.startsWith('/customer') &&
+        destination != AuthDestination.customerHome) {
+      return destination.route;
+    }
+    if (location.startsWith('/pharmacy')) {
+      if (destination == AuthDestination.pharmacyPending ||
+          destination == AuthDestination.pharmacyRejected) {
+        return AppRoutes.pharmacyPending;
+      }
+      if (destination != AuthDestination.pharmacyHome) {
+        return destination.route;
+      }
     }
     return null;
   }

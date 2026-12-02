@@ -38,6 +38,15 @@ class _PharmacyPendingScreenState extends State<PharmacyPendingScreen> {
     if (mounted) context.go(AppRoutes.login);
   }
 
+  Future<void> _refreshApproval() async {
+    final cubit = context.read<AuthCubit>();
+    final info = await cubit.refreshPharmacyApproval();
+    if (!mounted || info == null) return;
+    setState(() {
+      _future = Future.value(info);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
@@ -49,11 +58,6 @@ class _PharmacyPendingScreenState extends State<PharmacyPendingScreen> {
         } else if (state.status == AuthStatus.success &&
             state.destination == AuthDestination.pharmacyHome) {
           context.go(AppRoutes.pharmacyHome);
-        } else if (state.status == AuthStatus.success) {
-          // Still pending / rejected → reload the status shown on screen.
-          setState(
-            () => _future = context.read<AuthCubit>().fetchPharmacyApproval(),
-          );
         }
       },
       builder: (context, state) {
@@ -119,9 +123,7 @@ class _PharmacyPendingScreenState extends State<PharmacyPendingScreen> {
                           label: 'تحديث الحالة',
                           icon: const Icon(Icons.refresh, size: 18),
                           isLoading: state.isLoading,
-                          onPressed: () => context
-                              .read<AuthCubit>()
-                              .refreshPharmacyApproval(),
+                          onPressed: _refreshApproval,
                         ),
                         const SizedBox(height: AppDimensions.spacingSmall + 4),
                       ],

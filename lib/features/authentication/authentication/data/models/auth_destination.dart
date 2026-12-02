@@ -12,8 +12,7 @@ enum AuthDestination {
   String get route => switch (this) {
     AuthDestination.unauthenticated => AppRoutes.login,
     AuthDestination.verifyEmail => AppRoutes.verifyEmail,
-    // Customer landing screen that already exists in the project.
-    AuthDestination.customerHome => AppRoutes.pharmacyDiscovery,
+    AuthDestination.customerHome => AppRoutes.customerHome,
     AuthDestination.pharmacyHome => AppRoutes.pharmacyHome,
     AuthDestination.pharmacyPending => AppRoutes.pharmacyPending,
     AuthDestination.pharmacyRejected => AppRoutes.pharmacyPending,
