@@ -55,4 +55,21 @@ abstract final class FirestoreFields {
   static const String userId = 'userId';
   static const String label = 'label';
   static const String isDefault = 'isDefault';
+
+  // Chat
+  static const String customerName = 'customerName';
+  static const String pharmacyName = 'pharmacyName';
+  static const String customerPhotoUrl = 'customerPhotoUrl';
+  static const String pharmacyPhotoUrl = 'pharmacyPhotoUrl';
+  static const String customerPhone = 'customerPhone';
+  static const String pharmacyPhone = 'pharmacyPhone';
+  static const String lastMessage = 'lastMessage';
+  static const String lastMessageAt = 'lastMessageAt';
+  static const String lastMessageId = 'lastMessageId';
+  static const String customerUnreadCount = 'customerUnreadCount';
+  static const String pharmacyUnreadCount = 'pharmacyUnreadCount';
+  static const String senderId = 'senderId';
+  static const String senderRole = 'senderRole';
+  static const String text = 'text';
+  static const String isRead = 'isRead';
 }
