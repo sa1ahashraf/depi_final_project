@@ -5,6 +5,8 @@ import 'package:depi_final_project/features/authentication/authentication/presen
 import 'package:depi_final_project/features/authentication/authentication/presentation/screens/register_screen.dart';
 import 'package:depi_final_project/features/authentication/authentication/data/models/auth_destination.dart';
 import 'package:depi_final_project/features/authentication/authentication/logic/cubit/auth_cubit.dart';
+import 'package:depi_final_project/features/chat/presentation/screens/chat_details_screen.dart';
+import 'package:depi_final_project/features/chat/presentation/screens/conversations_screen.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -62,6 +64,17 @@ class AppRouter {
         path: AppRoutes.pharmacyPending,
         name: 'pharmacy-pending',
         builder: (context, state) => const PharmacyPendingScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.chats,
+        name: 'medical-conversations',
+        builder: (context, state) => const ConversationsScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.chatDetails,
+        name: 'medical-conversation-details',
+        builder: (context, state) =>
+            ChatDetailsScreen(chatId: state.pathParameters['chatId']!),
       ),
       _route(AppRoutes.customerHome, 'customer-home', 'الرئيسية'),
       GoRoute(
@@ -192,6 +205,8 @@ abstract final class AppRoutes {
   static const verifyEmail = '/auth/verify-email';
   static const forgotPassword = '/auth/forgot-password';
   static const pharmacyPending = '/auth/pharmacy-pending';
+  static const chats = '/chats';
+  static const chatDetails = '/chats/:chatId';
   static const customerHome = '/customer';
   static const pharmacyDiscovery = '/customer/pharmacies';
   static const pharmacyDetails = '/customer/pharmacies/:pharmacyId';

@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:depi_final_project/core/theme/app_colors.dart';
+import 'package:go_router/go_router.dart';
+import 'package:depi_final_project/core/routing/app_router.dart';
 import 'package:depi_final_project/core/widgets/feedback/app_feedback.dart';
+import 'package:depi_final_project/features/chat/data/datasources/firestore_chat_data_source.dart';
+import 'package:depi_final_project/features/chat/logic/cubits/chat_cubit.dart';
 import 'package:depi_final_project/features/customer/cart/logic/cubits/customer_cart_cubit.dart';
 import 'package:depi_final_project/features/customer/cart/logic/cubits/customer_cart_state.dart';
 import 'package:depi_final_project/features/customer/cart/presentation/screens/customer_cart_screen.dart';
@@ -98,7 +102,7 @@ class _PharmacyDetailsView extends StatelessWidget {
                 PharmacyHeaderWidget(
                   pharmacy: pharmacy,
                   onBack: () => Navigator.of(context).maybePop(),
-                  onChat: () => _showChatDialog(context, pharmacy.name),
+                  onChat: () => _openChat(context, pharmacy.id),
                 ),
 
                 // Scrollable Content
@@ -201,8 +205,7 @@ class _PharmacyDetailsView extends StatelessWidget {
                       // Missing Medicine Help Banner
                       SliverToBoxAdapter(
                         child: MissingMedicineCard(
-                          onChatPressed:
-                              () => _showChatDialog(context, pharmacy.name),
+                          onChatPressed: () => _openChat(context, pharmacy.id),
                         ),
                       ),
 
@@ -243,68 +246,29 @@ class _PharmacyDetailsView extends StatelessWidget {
     );
   }
 
-  void _showChatDialog(BuildContext context, String pharmacyName) {
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (sheetContext) {
-        return Padding(
-          padding: const EdgeInsets.all(20.0),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'التواصل مع $pharmacyName',
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimary,
-                ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 16),
-              ListTile(
-                leading: const Icon(
-                  Icons.camera_alt_outlined,
-                  color: AppColors.primary,
-                ),
-                title: const Text('إرسال صورة الروشتة أو الدواء'),
-                subtitle: const Text('سيقوم الصيدلي بالتحقق من التوفر فوراً'),
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  AppFeedback.showSnackBar(
-                    context,
-                    'جاري فتح الكاميرا لإرسال الروشتة...',
-                    type: FeedbackType.information,
-                  );
-                },
-              ),
-              const Divider(),
-              ListTile(
-                leading: const Icon(
-                  Icons.chat_bubble_outline,
-                  color: AppColors.primary,
-                ),
-                title: const Text('محادثة نصية مباشرة مع الصيدلي'),
-                subtitle: const Text('للاستفسار عن البدائل والأسعار'),
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  AppFeedback.showSnackBar(
-                    context,
-                    'تم فتح المحادثة مع الصيدلية',
-                    type: FeedbackType.success,
-                  );
-                },
-              ),
-            ],
-          ),
+  Future<void> _openChat(BuildContext context, String pharmacyId) async {
+    try {
+      final chat = await context.read<ChatCubit>().startOrGetConversation(
+        pharmacyId,
+      );
+      if (context.mounted) {
+        context.push('${AppRoutes.chats}/${chat.id}');
+      }
+    } on ChatException catch (error) {
+      if (context.mounted) {
+        AppFeedback.showSnackBar(
+          context,
+          error.message,
+          type: FeedbackType.error,
         );
-      },
-    );
+      }
+    } on FirebaseException catch (error) {
+      if (!context.mounted) return;
+      final message = error.code == 'permission-denied'
+          ? 'ليس لديك صلاحية لبدء المحادثة'
+          : 'تعذر بدء المحادثة، تحقق من الاتصال وحاول مرة أخرى';
+      AppFeedback.showSnackBar(context, message, type: FeedbackType.error);
+    }
   }
 
   void _showCartSheet(

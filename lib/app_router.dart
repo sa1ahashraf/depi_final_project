@@ -1,5 +1,7 @@
 import 'package:depi_final_project/features/authentication/authentication/data/repositories/firebase_auth_repository.dart';
 import 'package:depi_final_project/features/authentication/authentication/logic/cubit/auth_cubit.dart';
+import 'package:depi_final_project/features/chat/data/repositories/firebase_chat_repository.dart';
+import 'package:depi_final_project/features/chat/logic/cubits/chat_cubit.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:depi_final_project/core/routing/app_router.dart';
@@ -14,12 +16,14 @@ class MosaedApp extends StatelessWidget {
   final CustomerCartCubit? cartCubit;
   final CustomerOrdersCubit? ordersCubit;
   final AuthCubit? authCubit;
+  final ChatCubit? chatCubit;
 
   const MosaedApp({
     super.key,
     this.cartCubit,
     this.ordersCubit,
     this.authCubit,
+    this.chatCubit,
   });
 
   @override
@@ -29,6 +33,10 @@ class MosaedApp extends StatelessWidget {
         BlocProvider(
           create: (context) =>
               authCubit ?? AuthCubit(repository: FirebaseAuthRepository()),
+        ),
+        BlocProvider(
+          create: (context) =>
+              chatCubit ?? ChatCubit(repository: FirebaseChatRepository()),
         ),
         BlocProvider(create: (context) => cartCubit ?? CustomerCartCubit()),
         BlocProvider(
