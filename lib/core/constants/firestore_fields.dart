@@ -23,6 +23,7 @@ abstract final class FirestoreFields {
   static const String latitude = 'latitude';
   static const String longitude = 'longitude';
   static const String imageUrl = 'imageUrl';
+  static const String licenseUrl = 'licenseUrl';
 
   // Medicine Catalog
   static const String medicineName = 'medicineName';

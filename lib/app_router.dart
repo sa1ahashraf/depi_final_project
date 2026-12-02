@@ -1,4 +1,7 @@
+import 'package:depi_final_project/features/authentication/authentication/data/repositories/firebase_auth_repository.dart';
+import 'package:depi_final_project/features/authentication/authentication/logic/cubit/auth_cubit.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+
 import 'package:depi_final_project/core/routing/app_router.dart';
 import 'package:depi_final_project/core/theme/app_theme.dart';
 import 'package:depi_final_project/features/customer/cart/logic/cubits/customer_cart_cubit.dart';
@@ -10,16 +13,24 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 class MosaedApp extends StatelessWidget {
   final CustomerCartCubit? cartCubit;
   final CustomerOrdersCubit? ordersCubit;
+  final AuthCubit? authCubit;
 
-  const MosaedApp({super.key, this.cartCubit, this.ordersCubit});
+  const MosaedApp({
+    super.key,
+    this.cartCubit,
+    this.ordersCubit,
+    this.authCubit,
+  });
 
   @override
   Widget build(BuildContext context) {
     return MultiBlocProvider(
       providers: [
         BlocProvider(
-          create: (context) => cartCubit ?? CustomerCartCubit(),
+          create: (context) =>
+              authCubit ?? AuthCubit(repository: FirebaseAuthRepository()),
         ),
+        BlocProvider(create: (context) => cartCubit ?? CustomerCartCubit()),
         BlocProvider(
           create: (context) =>
               ordersCubit ??

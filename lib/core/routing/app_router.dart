@@ -1,5 +1,12 @@
+import 'package:depi_final_project/features/authentication/authentication/presentation/screens/email_verification_screen.dart';
+import 'package:depi_final_project/features/authentication/authentication/presentation/screens/forgot_password_screen.dart';
+import 'package:depi_final_project/features/authentication/authentication/presentation/screens/login_screen.dart';
+import 'package:depi_final_project/features/authentication/authentication/presentation/screens/pharmacy_pending_screen.dart';
+import 'package:depi_final_project/features/authentication/authentication/presentation/screens/register_screen.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+
 import 'package:depi_final_project/core/widgets/splash/splash_screen.dart';
 import 'package:depi_final_project/features/customer/cart/presentation/screens/customer_cart_screen.dart';
 import 'package:depi_final_project/features/customer/orders/presentation/screens/customer_orders_screen.dart';
@@ -16,15 +23,43 @@ class AppRouter {
   static final GoRouter router = GoRouter(
     navigatorKey: rootNavigatorKey,
     initialLocation: '/',
+    redirect: _authGuard,
     routes: [
       GoRoute(
         path: '/',
         name: AppRoutes.splashName,
         builder: (context, state) => const SplashScreen(),
       ),
-      _route(AppRoutes.auth, 'auth', 'الدخول والتسجيل'),
-      _route(AppRoutes.login, 'login', 'تسجيل الدخول'),
-      _route(AppRoutes.register, 'register', 'إنشاء حساب'),
+      GoRoute(
+        path: AppRoutes.auth,
+        name: 'auth',
+        redirect: (context, state) => AppRoutes.login,
+      ),
+      GoRoute(
+        path: AppRoutes.login,
+        name: 'login',
+        builder: (context, state) => const LoginScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.register,
+        name: 'register',
+        builder: (context, state) => const RegisterScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.verifyEmail,
+        name: 'verify-email',
+        builder: (context, state) => const EmailVerificationScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.forgotPassword,
+        name: 'forgot-password',
+        builder: (context, state) => const ForgotPasswordScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.pharmacyPending,
+        name: 'pharmacy-pending',
+        builder: (context, state) => const PharmacyPendingScreen(),
+      ),
       _route(AppRoutes.customerHome, 'customer-home', 'الرئيسية'),
       GoRoute(
         path: AppRoutes.pharmacyDiscovery,
@@ -87,6 +122,21 @@ class AppRouter {
     ),
   );
 
+  /// Screens that can be opened without a signed-in user.
+  static bool _isPublic(String location) =>
+      location == '/' || location.startsWith(AppRoutes.auth);
+
+  /// Signed-out users are sent to the login screen for every private route.
+  static String? _authGuard(BuildContext context, GoRouterState state) {
+    if (_isPublic(state.matchedLocation)) return null;
+    try {
+      if (FirebaseAuth.instance.currentUser == null) return AppRoutes.login;
+    } catch (_) {
+      // Firebase isn't initialised (e.g. widget tests) → don't block.
+    }
+    return null;
+  }
+
   static GoRoute _route(String path, String name, String title) {
     return GoRoute(
       path: path,
@@ -101,6 +151,9 @@ abstract final class AppRoutes {
   static const auth = '/auth';
   static const login = '/auth/login';
   static const register = '/auth/register';
+  static const verifyEmail = '/auth/verify-email';
+  static const forgotPassword = '/auth/forgot-password';
+  static const pharmacyPending = '/auth/pharmacy-pending';
   static const customerHome = '/customer';
   static const pharmacyDiscovery = '/customer/pharmacies';
   static const pharmacyDetails = '/customer/pharmacies/:pharmacyId';
