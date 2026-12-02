@@ -18,6 +18,7 @@ import 'package:depi_final_project/features/customer/orders/presentation/screens
 import 'package:depi_final_project/features/customer/orders/presentation/screens/order_tracking_screen.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/presentation/screens/pharmacy_details_screen.dart';
 import 'package:depi_final_project/features/customer/pharmacy_search/presentation/screens/pharmacy_search_screen.dart';
+import 'package:depi_final_project/features/customer/presentation/screens/customer_main_shell_screen.dart';
 
 class AppRouter {
   AppRouter._();
@@ -76,7 +77,11 @@ class AppRouter {
         builder: (context, state) =>
             ChatDetailsScreen(chatId: state.pathParameters['chatId']!),
       ),
-      _route(AppRoutes.customerHome, 'customer-home', 'الرئيسية'),
+      GoRoute(
+        path: AppRoutes.customerHome,
+        name: 'customer-home',
+        builder: (context, state) => const CustomerMainShellScreen(),
+      ),
       GoRoute(
         path: AppRoutes.pharmacyDiscovery,
         name: 'pharmacy-discovery',
