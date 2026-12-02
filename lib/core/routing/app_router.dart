@@ -5,6 +5,8 @@ import 'package:depi_final_project/features/authentication/authentication/presen
 import 'package:depi_final_project/features/authentication/authentication/presentation/screens/register_screen.dart';
 import 'package:depi_final_project/features/authentication/authentication/data/models/auth_destination.dart';
 import 'package:depi_final_project/features/authentication/authentication/logic/cubit/auth_cubit.dart';
+import 'package:depi_final_project/core/enums/user_role.dart';
+import 'package:depi_final_project/core/widgets/navigation/role_navigation_shell.dart';
 import 'package:depi_final_project/features/chat/presentation/screens/chat_details_screen.dart';
 import 'package:depi_final_project/features/chat/presentation/screens/conversations_screen.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -65,72 +67,173 @@ class AppRouter {
         name: 'pharmacy-pending',
         builder: (context, state) => const PharmacyPendingScreen(),
       ),
-      GoRoute(
-        path: AppRoutes.chats,
-        name: 'medical-conversations',
-        builder: (context, state) => const ConversationsScreen(),
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, navigationShell) => RoleNavigationShell(
+          role: UserRole.customer,
+          navigationShell: navigationShell,
+        ),
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.customerProfile,
+                name: 'customer-profile',
+                builder: (context, state) => _RoutePlaceholder(title: 'حسابي'),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.customerHome,
+                name: 'customer-home',
+                builder: (context, state) =>
+                    _RoutePlaceholder(title: 'الرئيسية'),
+                routes: [
+                  GoRoute(
+                    path: 'pharmacies',
+                    name: 'pharmacy-discovery',
+                    builder: (context, state) => const PharmacySearchScreen(),
+                  ),
+                  GoRoute(
+                    path: 'pharmacies/:pharmacyId',
+                    name: 'pharmacy-details',
+                    builder: (context, state) {
+                      final pharmacyId =
+                          state.pathParameters['pharmacyId'] ??
+                          'pharmacy_al_nour';
+                      final query = state.uri.queryParameters['q'] ?? '';
+                      return PharmacyDetailsScreen(
+                        pharmacyId: pharmacyId,
+                        initialSearchQuery: query,
+                      );
+                    },
+                  ),
+                  GoRoute(
+                    path: 'medicines',
+                    name: 'medicine-search',
+                    builder: (context, state) => const PharmacySearchScreen(),
+                  ),
+                  GoRoute(
+                    path: 'medicines/:medicineId',
+                    name: 'medicine-details',
+                    builder: (context, state) =>
+                        _RoutePlaceholder(title: 'تفاصيل الدواء'),
+                  ),
+                  GoRoute(
+                    path: 'cart',
+                    name: 'cart',
+                    builder: (context, state) => const CustomerCartScreen(),
+                  ),
+                  GoRoute(
+                    path: 'orders',
+                    name: 'customer-orders',
+                    builder: (context, state) => const CustomerOrdersScreen(),
+                  ),
+                  GoRoute(
+                    path: 'orders/:orderId',
+                    name: 'order-tracking',
+                    builder: (context, state) {
+                      final orderId = state.pathParameters['orderId'] ?? '';
+                      return OrderTrackingScreen(orderId: orderId);
+                    },
+                  ),
+                ],
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.chats,
+                name: 'medical-conversations',
+                builder: (context, state) => const ConversationsScreen(),
+                routes: [
+                  GoRoute(
+                    path: ':chatId',
+                    name: 'medical-conversation-details',
+                    builder: (context, state) => ChatDetailsScreen(
+                      chatId: state.pathParameters['chatId']!,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ],
       ),
-      GoRoute(
-        path: AppRoutes.chatDetails,
-        name: 'medical-conversation-details',
-        builder: (context, state) =>
-            ChatDetailsScreen(chatId: state.pathParameters['chatId']!),
-      ),
-      _route(AppRoutes.customerHome, 'customer-home', 'الرئيسية'),
-      GoRoute(
-        path: AppRoutes.pharmacyDiscovery,
-        name: 'pharmacy-discovery',
-        builder: (context, state) => const PharmacySearchScreen(),
-      ),
-      GoRoute(
-        path: AppRoutes.pharmacyDetails,
-        name: 'pharmacy-details',
-        builder: (context, state) {
-          final pharmacyId =
-              state.pathParameters['pharmacyId'] ?? 'pharmacy_al_nour';
-          final query = state.uri.queryParameters['q'] ?? '';
-          return PharmacyDetailsScreen(
-            pharmacyId: pharmacyId,
-            initialSearchQuery: query,
-          );
-        },
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, navigationShell) => RoleNavigationShell(
+          role: UserRole.pharmacy,
+          navigationShell: navigationShell,
+        ),
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.pharmacyProfile,
+                name: 'pharmacy-profile',
+                builder: (context, state) =>
+                    _RoutePlaceholder(title: 'بيانات الصيدلية'),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.pharmacyHome,
+                name: 'pharmacy-home',
+                builder: (context, state) =>
+                    _RoutePlaceholder(title: 'لوحة الصيدلية'),
+                routes: [
+                  GoRoute(
+                    path: 'inventory',
+                    name: 'inventory',
+                    builder: (context, state) =>
+                        _RoutePlaceholder(title: 'المخزون'),
+                  ),
+                  GoRoute(
+                    path: 'inventory/item/:itemId',
+                    name: 'inventory-item',
+                    builder: (context, state) =>
+                        _RoutePlaceholder(title: 'عنصر المخزون'),
+                  ),
+                  GoRoute(
+                    path: 'orders',
+                    name: 'pharmacy-orders',
+                    builder: (context, state) =>
+                        _RoutePlaceholder(title: 'طلبات الصيدلية'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.pharmacyChats,
+                name: 'pharmacy-conversations',
+                builder: (context, state) => const ConversationsScreen(),
+                routes: [
+                  GoRoute(
+                    path: ':chatId',
+                    name: 'pharmacy-conversation-details',
+                    builder: (context, state) => ChatDetailsScreen(
+                      chatId: state.pathParameters['chatId']!,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ],
       ),
       GoRoute(
         path: '/pharmacy-details',
         name: 'pharmacy-details-direct',
-        builder: (context, state) =>
-            const PharmacyDetailsScreen(pharmacyId: 'pharmacy_al_nour'),
+        redirect: (context, state) =>
+            '${AppRoutes.pharmacyDiscovery}/pharmacy_al_nour',
       ),
-      GoRoute(
-        path: AppRoutes.medicineSearch,
-        name: 'medicine-search',
-        builder: (context, state) => const PharmacySearchScreen(),
-      ),
-      _route(AppRoutes.medicineDetails, 'medicine-details', 'تفاصيل الدواء'),
-      GoRoute(
-        path: AppRoutes.cart,
-        name: 'cart',
-        builder: (context, state) => const CustomerCartScreen(),
-      ),
-      GoRoute(
-        path: AppRoutes.customerOrders,
-        name: 'customer-orders',
-        builder: (context, state) => const CustomerOrdersScreen(),
-      ),
-      GoRoute(
-        path: AppRoutes.orderTracking,
-        name: 'order-tracking',
-        builder: (context, state) {
-          final orderId = state.pathParameters['orderId'] ?? '';
-          return OrderTrackingScreen(orderId: orderId);
-        },
-      ),
-      _route(AppRoutes.customerProfile, 'customer-profile', 'حسابي'),
-      _route(AppRoutes.pharmacyHome, 'pharmacy-home', 'لوحة الصيدلية'),
-      _route(AppRoutes.inventory, 'inventory', 'المخزون'),
-      _route(AppRoutes.inventoryItem, 'inventory-item', 'عنصر المخزون'),
-      _route(AppRoutes.pharmacyOrders, 'pharmacy-orders', 'طلبات الصيدلية'),
-      _route(AppRoutes.pharmacyProfile, 'pharmacy-profile', 'بيانات الصيدلية'),
     ],
     errorBuilder: (context, state) => _RoutePlaceholder(
       title: 'الصفحة غير موجودة',
@@ -172,6 +275,13 @@ class AppRouter {
           ? null
           : destination.route;
     }
+    if (location.startsWith('/chats')) {
+      if (destination == AuthDestination.customerHome) return null;
+      if (destination == AuthDestination.pharmacyHome) {
+        return AppRoutes.pharmacyChats;
+      }
+      return destination.route;
+    }
     if (location.startsWith('/customer') &&
         destination != AuthDestination.customerHome) {
       return destination.route;
@@ -187,14 +297,6 @@ class AppRouter {
     }
     return null;
   }
-
-  static GoRoute _route(String path, String name, String title) {
-    return GoRoute(
-      path: path,
-      name: name,
-      builder: (context, state) => _RoutePlaceholder(title: title),
-    );
-  }
 }
 
 abstract final class AppRoutes {
@@ -207,6 +309,8 @@ abstract final class AppRoutes {
   static const pharmacyPending = '/auth/pharmacy-pending';
   static const chats = '/chats';
   static const chatDetails = '/chats/:chatId';
+  static const pharmacyChats = '/pharmacy/chats';
+  static const pharmacyChatDetails = '/pharmacy/chats/:chatId';
   static const customerHome = '/customer';
   static const pharmacyDiscovery = '/customer/pharmacies';
   static const pharmacyDetails = '/customer/pharmacies/:pharmacyId';

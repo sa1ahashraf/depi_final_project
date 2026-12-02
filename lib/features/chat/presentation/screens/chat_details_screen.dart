@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -23,19 +25,22 @@ class ChatDetailsScreen extends StatefulWidget {
 
 class _ChatDetailsScreenState extends State<ChatDetailsScreen> {
   final ScrollController _scrollController = ScrollController();
+  late final ChatCubit _chatCubit;
   String? _newestMessageId;
 
   @override
   void initState() {
     super.initState();
+    _chatCubit = context.read<ChatCubit>();
     _scrollController.addListener(_loadOlderWhenNeeded);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) context.read<ChatCubit>().openConversation(widget.chatId);
+      if (mounted) _chatCubit.openConversation(widget.chatId);
     });
   }
 
   @override
   void dispose() {
+    unawaited(_chatCubit.closeConversation());
     _scrollController
       ..removeListener(_loadOlderWhenNeeded)
       ..dispose();

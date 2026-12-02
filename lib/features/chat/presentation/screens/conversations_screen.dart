@@ -10,21 +10,8 @@ import 'package:depi_final_project/features/chat/logic/cubits/chat_state.dart';
 import 'package:depi_final_project/features/chat/presentation/widgets/chat_conversation_tile.dart';
 import 'package:depi_final_project/core/routing/app_router.dart';
 
-class ConversationsScreen extends StatefulWidget {
+class ConversationsScreen extends StatelessWidget {
   const ConversationsScreen({super.key});
-
-  @override
-  State<ConversationsScreen> createState() => _ConversationsScreenState();
-}
-
-class _ConversationsScreenState extends State<ConversationsScreen> {
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) context.read<ChatCubit>().loadConversations();
-    });
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -89,8 +76,9 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
             type: FeedbackType.error,
           ),
           builder: (context, state) {
-            if (state.status == ChatStatus.loading &&
-                state.conversations.isEmpty) {
+            if (state.conversations.isEmpty &&
+                (state.status == ChatStatus.loading ||
+                    state.status == ChatStatus.initial)) {
               return const AppLoadingIndicator();
             }
             if (state.status == ChatStatus.error &&
@@ -159,8 +147,12 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
                               conversation: chat,
                               order: state.orderSummaries[chat.id],
                               role: role,
-                              onTap: () =>
-                                  context.push('${AppRoutes.chats}/${chat.id}'),
+                              onTap: () {
+                                final route = role == UserRole.pharmacy
+                                    ? AppRoutes.pharmacyChats
+                                    : AppRoutes.chats;
+                                context.push('$route/${chat.id}');
+                              },
                             );
                           },
                         ),

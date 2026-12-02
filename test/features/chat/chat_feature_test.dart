@@ -99,6 +99,25 @@ void main() {
     expect(await cubit.sendMessage('مرحبا'), isFalse);
     expect(cubit.state.sendErrorMessage, 'تعذر إرسال الرسالة');
   });
+
+  test('closing chat details clears active message state', () async {
+    final repository = _FakeChatRepository(
+      user: customer,
+      conversation: conversation,
+    );
+    final cubit = ChatCubit(repository: repository);
+    addTearDown(cubit.close);
+
+    await cubit.openConversation(conversation.id);
+    await Future<void>.delayed(Duration.zero);
+    expect(cubit.state.activeConversation, conversation);
+
+    await cubit.closeConversation();
+
+    expect(cubit.state.activeConversation, isNull);
+    expect(cubit.state.messages, isEmpty);
+    expect(cubit.state.detailsStatus, ChatStatus.initial);
+  });
 }
 
 UserModel _user(String id, UserRole role, DateTime now) => UserModel(

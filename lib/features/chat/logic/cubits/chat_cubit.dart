@@ -26,19 +26,33 @@ class ChatCubit extends Cubit<ChatState> {
   Future<void> loadConversations({bool refresh = false}) async {
     if (!refresh && _conversationsSubscription != null) return;
 
-    emit(state.copyWith(status: ChatStatus.loading, clearError: true));
     await _conversationsSubscription?.cancel();
+    _conversationsSubscription = null;
     await _ordersSubscription?.cancel();
+    _ordersSubscription = null;
+    await _messagesSubscription?.cancel();
+    _messagesSubscription = null;
+    _liveMessages = [];
+    _olderMessages.clear();
+    _olderMessagesAvailable = false;
+    emit(
+      state.copyWith(
+        status: ChatStatus.loading,
+        conversations: const [],
+        orderSummaries: const {},
+        messages: const [],
+        detailsStatus: ChatStatus.initial,
+        clearActiveConversation: true,
+        clearError: true,
+        clearOrderError: true,
+        clearDetailsError: true,
+        clearSendError: true,
+      ),
+    );
 
     try {
       final user = await repository.loadCurrentUser();
-      emit(
-        state.copyWith(
-          currentUser: user,
-          orderSummaries: const {},
-          clearOrderError: true,
-        ),
-      );
+      emit(state.copyWith(currentUser: user));
       await _watchOrderSummaries(user);
       _conversationsSubscription = repository
           .watchConversations(user)
@@ -149,6 +163,25 @@ class ChatCubit extends Cubit<ChatState> {
         ),
       );
     }
+  }
+
+  Future<void> closeConversation() async {
+    await _messagesSubscription?.cancel();
+    _messagesSubscription = null;
+    _liveMessages = [];
+    _olderMessages.clear();
+    _olderMessagesAvailable = false;
+    if (isClosed) return;
+    emit(
+      state.copyWith(
+        detailsStatus: ChatStatus.initial,
+        messages: const [],
+        hasOlderMessages: false,
+        clearActiveConversation: true,
+        clearDetailsError: true,
+        clearSendError: true,
+      ),
+    );
   }
 
   Future<void> _watchOrderSummaries(UserModel user) async {
