@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:depi_final_project/core/routing/app_router.dart';
 import 'package:depi_final_project/core/widgets/feedback/app_feedback.dart';
+import 'package:depi_final_project/core/utils/localized_currency.dart';
 import 'package:depi_final_project/features/chat/data/datasources/firestore_chat_data_source.dart';
 import 'package:depi_final_project/features/chat/logic/cubits/chat_cubit.dart';
 import 'package:depi_final_project/features/customer/cart/logic/cubits/customer_cart_cubit.dart';
@@ -23,11 +24,15 @@ import 'package:depi_final_project/features/customer/pharmacy_details/presentati
 import 'package:depi_final_project/features/customer/pharmacy_details/presentation/widgets/missing_medicine_card.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/presentation/widgets/pharmacy_header_widget.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/presentation/widgets/pharmacy_info_card.dart';
+import 'package:depi_final_project/features/customer/shared/customer_auth_helper.dart';
+import 'package:depi_final_project/features/customer/shared/services/medicine_api_service.dart';
+import 'package:depi_final_project/features/customer/shared/widgets/customer_bottom_nav_bar.dart';
 
 class PharmacyDetailsScreen extends StatelessWidget {
   final String pharmacyId;
   final PharmacyDetailModel? pharmacy;
   final PharmacyDetailsRepository? repository;
+  final MedicineApiService? medicineApiService;
   final bool preloadCartForDemo;
   final String initialSearchQuery;
 
@@ -36,6 +41,7 @@ class PharmacyDetailsScreen extends StatelessWidget {
     this.pharmacyId = 'pharmacy_al_nour',
     this.pharmacy,
     this.repository,
+    this.medicineApiService,
     this.preloadCartForDemo = false,
     this.initialSearchQuery = '',
   });
@@ -47,6 +53,7 @@ class PharmacyDetailsScreen extends StatelessWidget {
         final repo = repository ?? FirebasePharmacyDetailsRepository();
         final cubit = PharmacyDetailsCubit(
           repository: repo,
+          medicineApiService: medicineApiService,
           pharmacyId: pharmacyId,
           initialPharmacy: pharmacy,
           initialSearchQuery: initialSearchQuery,
@@ -64,11 +71,32 @@ class PharmacyDetailsScreen extends StatelessWidget {
   }
 }
 
-class _PharmacyDetailsView extends StatelessWidget {
+class _PharmacyDetailsView extends StatefulWidget {
   const _PharmacyDetailsView();
 
   @override
+  State<_PharmacyDetailsView> createState() => _PharmacyDetailsViewState();
+}
+
+class _PharmacyDetailsViewState extends State<_PharmacyDetailsView> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final authCubit = CustomerAuthHelper.maybeRead(context);
+      if (authCubit != null &&
+          authCubit.isAuthenticated &&
+          authCubit.currentUser == null) {
+        authCubit.refreshCurrentUserProfile();
+      }
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
+    CustomerAuthHelper.maybeWatch(context);
+
     CustomerCartCubit? cartCubit;
     try {
       cartCubit = context.watch<CustomerCartCubit>();
@@ -78,6 +106,7 @@ class _PharmacyDetailsView extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: const Color(0xFFFAFCFC),
+      bottomNavigationBar: const CustomerBottomNavBar(currentIndex: 0),
       body: SafeArea(
         child: BlocConsumer<PharmacyDetailsCubit, PharmacyDetailsState>(
           listener: (context, state) {
@@ -124,9 +153,7 @@ class _PharmacyDetailsView extends StatelessWidget {
                                 .updateSearchQuery(query);
                           },
                           onClear: () {
-                            context
-                                .read<PharmacyDetailsCubit>()
-                                .clearSearch();
+                            context.read<PharmacyDetailsCubit>().clearSearch();
                           },
                         ),
                       ),
@@ -159,11 +186,8 @@ class _PharmacyDetailsView extends StatelessWidget {
                                 state.searchQuery.isNotEmpty
                                     ? 'لا توجد أدوية مطابقة للبحث عن "${state.searchQuery}"'
                                     : 'لا توجد أدوية متوفرة في هذا القسم حالياً',
-                                style: Theme.of(
-                                  context,
-                                ).textTheme.bodyMedium?.copyWith(
-                                  color: const Color(0xFF64748B),
-                                ),
+                                style: Theme.of(context).textTheme.bodyMedium
+                                    ?.copyWith(color: const Color(0xFF64748B)),
                               ),
                             ),
                           ),
@@ -178,6 +202,12 @@ class _PharmacyDetailsView extends StatelessWidget {
                             return MedicineCardWidget(
                               item: item,
                               onAddToCart: () {
+                                if (!CustomerAuthHelper.ensureAuthenticated(
+                                  context,
+                                  message: 'يرجى تسجيل الدخول لإضافة الأدوية إلى السلة',
+                                )) {
+                                  return;
+                                }
                                 final added = context
                                     .read<PharmacyDetailsCubit>()
                                     .addToCart(item);
@@ -247,6 +277,13 @@ class _PharmacyDetailsView extends StatelessWidget {
   }
 
   Future<void> _openChat(BuildContext context, String pharmacyId) async {
+    if (!CustomerAuthHelper.ensureAuthenticated(
+      context,
+      message: 'يرجى تسجيل الدخول للتواصل مع الصيدلية',
+    )) {
+      return;
+    }
+
     try {
       final chat = await context.read<ChatCubit>().startOrGetConversation(
         pharmacyId,
@@ -303,6 +340,12 @@ class _PharmacyDetailsView extends StatelessWidget {
                 },
                 onCheckout: () {
                   Navigator.pop(sheetContext);
+                  if (!CustomerAuthHelper.ensureAuthenticated(
+                    context,
+                    message: 'يرجى تسجيل الدخول لإتمام الطلب',
+                  )) {
+                    return;
+                  }
                   Navigator.of(context).push(
                     MaterialPageRoute(
                       builder: (_) => const CustomerCartScreen(),
@@ -312,6 +355,12 @@ class _PharmacyDetailsView extends StatelessWidget {
                 onCheckoutSelected: (selectedPharmacies, total) {
                   cartCubit.setSelectedPharmacies(selectedPharmacies);
                   Navigator.pop(sheetContext);
+                  if (!CustomerAuthHelper.ensureAuthenticated(
+                    context,
+                    message: 'يرجى تسجيل الدخول لإتمام الطلب',
+                  )) {
+                    return;
+                  }
                   Navigator.of(context).push(
                     MaterialPageRoute(
                       builder: (_) => const CustomerCartScreen(),
@@ -337,7 +386,7 @@ class _PharmacyDetailsView extends StatelessWidget {
                   Navigator.pop(sheetContext);
                   AppFeedback.showSnackBar(
                     context,
-                    'جاري الانتقال لإتمام الطلب بقيمة ${liveState.cartTotal.toStringAsFixed(0)} ج.م',
+                    'جاري الانتقال لإتمام الطلب بقيمة ${context.formatEgp(liveState.cartTotal)}',
                     type: FeedbackType.success,
                   );
                 },
@@ -349,4 +398,3 @@ class _PharmacyDetailsView extends StatelessWidget {
     );
   }
 }
-

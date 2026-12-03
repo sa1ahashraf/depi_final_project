@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:depi_final_project/core/constants/firestore_fields.dart';
@@ -10,6 +12,53 @@ import 'package:depi_final_project/features/customer/orders/logic/cubits/custome
 import 'package:depi_final_project/features/customer/orders/logic/cubits/customer_orders_state.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/data/models/pharmacy_detail_model.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/data/models/pharmacy_inventory_item_model.dart';
+import 'package:depi_final_project/features/customer/pharmacy_search/data/repositories/pharmacy_search_repository.dart';
+import 'package:depi_final_project/features/customer/pharmacy_search/data/repositories/firebase_pharmacy_search_repository.dart';
+import 'package:depi_final_project/features/customer/shared/services/medicine_api_service.dart';
+import 'package:depi_final_project/features/customer/pharmacy_details/data/repositories/sample_medicines_data.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+class _MemoryPharmacySearchRepository implements PharmacySearchRepository {
+  @override
+  Stream<List<PharmacyDetailModel>> getPharmaciesStream() async* {
+    yield FirebasePharmacySearchRepository.defaultPharmacies;
+  }
+
+  @override
+  Stream<List<PharmacyInventoryItemModel>> getAllInventoriesStream() async* {
+    final inventories =
+        FirebasePharmacySearchRepository.generateMultiPharmacyInventory();
+    yield inventories.values.expand((items) => items).toList();
+  }
+
+  @override
+  Future<List<PharmacyDetailModel>> getPharmacies() async =>
+      FirebasePharmacySearchRepository.defaultPharmacies;
+
+  @override
+  Future<List<PharmacyInventoryItemModel>> getInventoryForPharmacy(
+    String pharmacyId,
+  ) async =>
+      FirebasePharmacySearchRepository.generateMultiPharmacyInventory()[pharmacyId] ??
+      [];
+}
+
+MedicineApiService _localMedicineApiService() {
+  final catalog = generate120Medicines()
+      .map(
+        (item) => {
+          'commercial_name_en': '${item.name} ${item.unitDescription}',
+          'price_egp': item.price,
+        },
+      )
+      .toList();
+  return MedicineApiService(
+    client: MockClient(
+      (_) async => http.Response.bytes(utf8.encode(jsonEncode(catalog)), 200),
+    ),
+  );
+}
 
 void main() {
   late FirebaseCustomerOrderRepository repository;
@@ -86,7 +135,11 @@ void main() {
       enableFirestoreSync: false,
       seedDemoData: true,
     );
-    ordersCubit = CustomerOrdersCubit(repository: repository);
+    ordersCubit = CustomerOrdersCubit(
+      repository: repository,
+      pharmacySearchRepository: _MemoryPharmacySearchRepository(),
+      medicineApiService: _localMedicineApiService(),
+    );
     cartCubit = CustomerCartCubit();
     await ordersCubit.loadInitialData();
   });
@@ -188,12 +241,12 @@ void main() {
     );
   });
 
-  test('reorderToCart adds items back into CustomerCartCubit', () {
+  test('reorderToCart adds items back into CustomerCartCubit', () async {
     final completedOrder = ordersCubit.state.orders.firstWhere(
       (o) => o.status == OrderStatus.completed,
     );
 
-    final addedCount = ordersCubit.reorderToCart(completedOrder, cartCubit);
+    final addedCount = await ordersCubit.reorderToCart(completedOrder, cartCubit);
     expect(addedCount, greaterThan(0));
     expect(cartCubit.state.isNotEmpty, true);
   });

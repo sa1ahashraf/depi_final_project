@@ -18,6 +18,7 @@ import 'package:depi_final_project/features/customer/orders/presentation/screens
 import 'package:depi_final_project/features/customer/orders/presentation/screens/order_tracking_screen.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/presentation/screens/pharmacy_details_screen.dart';
 import 'package:depi_final_project/features/customer/pharmacy_search/presentation/screens/pharmacy_search_screen.dart';
+import 'package:depi_final_project/features/customer/profile/presentation/screens/customer_profile_screen.dart';
 
 class AppRouter {
   AppRouter._();
@@ -66,6 +67,11 @@ class AppRouter {
         builder: (context, state) => const PharmacyPendingScreen(),
       ),
       GoRoute(
+        path: AppRoutes.customerHome,
+        name: 'customer-home',
+        builder: (context, state) => const PharmacySearchScreen(),
+      ),
+      GoRoute(
         path: AppRoutes.chats,
         name: 'medical-conversations',
         builder: (context, state) => const ConversationsScreen(),
@@ -76,7 +82,6 @@ class AppRouter {
         builder: (context, state) =>
             ChatDetailsScreen(chatId: state.pathParameters['chatId']!),
       ),
-      _route(AppRoutes.customerHome, 'customer-home', 'الرئيسية'),
       GoRoute(
         path: AppRoutes.pharmacyDiscovery,
         name: 'pharmacy-discovery',
@@ -98,8 +103,13 @@ class AppRouter {
       GoRoute(
         path: '/pharmacy-details',
         name: 'pharmacy-details-direct',
-        builder: (context, state) =>
-            const PharmacyDetailsScreen(pharmacyId: 'pharmacy_al_nour'),
+        builder: (context, state) {
+          final query = state.uri.queryParameters['q'] ?? '';
+          return PharmacyDetailsScreen(
+            pharmacyId: 'pharmacy_al_nour',
+            initialSearchQuery: query,
+          );
+        },
       ),
       GoRoute(
         path: AppRoutes.medicineSearch,
@@ -125,7 +135,11 @@ class AppRouter {
           return OrderTrackingScreen(orderId: orderId);
         },
       ),
-      _route(AppRoutes.customerProfile, 'customer-profile', 'حسابي'),
+      GoRoute(
+        path: AppRoutes.customerProfile,
+        name: 'customer-profile',
+        builder: (context, state) => const CustomerProfileScreen(),
+      ),
       _route(AppRoutes.pharmacyHome, 'pharmacy-home', 'لوحة الصيدلية'),
       _route(AppRoutes.inventory, 'inventory', 'المخزون'),
       _route(AppRoutes.inventoryItem, 'inventory-item', 'عنصر المخزون'),

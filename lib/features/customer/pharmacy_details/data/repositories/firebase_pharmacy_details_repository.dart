@@ -4,8 +4,8 @@ import 'package:depi_final_project/core/constants/firestore_collections.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/data/models/pharmacy_detail_model.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/data/models/pharmacy_inventory_item_model.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/data/repositories/pharmacy_details_repository.dart';
-import 'package:depi_final_project/features/customer/pharmacy_details/data/repositories/sample_medicines_data.dart';
 import 'package:depi_final_project/features/customer/pharmacy_search/data/repositories/firebase_pharmacy_search_repository.dart';
+import 'package:depi_final_project/features/customer/pharmacy_details/data/repositories/sample_medicines_data.dart';
 
 class FirebasePharmacyDetailsRepository implements PharmacyDetailsRepository {
   final FirebaseFirestore _firestore;
@@ -44,9 +44,7 @@ class FirebasePharmacyDetailsRepository implements PharmacyDetailsRepository {
   static List<PharmacyInventoryItemModel> getInventoryForPharmacy(
     String pharmacyId,
   ) {
-    final multi =
-        FirebasePharmacySearchRepository.generateMultiPharmacyInventory();
-    return multi[pharmacyId] ?? defaultInventory;
+    return const [];
   }
 
   @override
@@ -75,53 +73,27 @@ class FirebasePharmacyDetailsRepository implements PharmacyDetailsRepository {
   Stream<List<PharmacyInventoryItemModel>> getPharmacyInventoryStream(
     String pharmacyId,
   ) async* {
-    final items = getInventoryForPharmacy(pharmacyId);
-    yield items;
     yield* _firestore
         .collection(FirestoreCollections.inventory)
         .where('pharmacyId', isEqualTo: pharmacyId)
         .where('publicVisible', isEqualTo: true)
         .snapshots()
         .map((snapshot) {
-          if (snapshot.docs.isNotEmpty) {
-            return snapshot.docs
-                .map(
-                  (doc) => PharmacyInventoryItemModel.fromMap(
-                    doc.data(),
-                    documentId: doc.id,
-                  ),
-                )
-                .toList();
-          }
-          return items;
-        })
-        .handleError((dynamic error) {
-          return items;
+          return snapshot.docs
+              .map(
+                (doc) => PharmacyInventoryItemModel.fromMap(
+                  doc.data(),
+                  documentId: doc.id,
+                ),
+              )
+              .toList();
         });
   }
 
   @override
   Future<void> seedDefaultPharmacyData(String pharmacyId) async {
-    try {
-      final pharmacyDoc = _firestore
-          .collection(FirestoreCollections.pharmacies)
-          .doc(pharmacyId);
-
-      final snapshot = await pharmacyDoc.get();
-      if (!snapshot.exists) {
-        await pharmacyDoc.set(defaultPharmacy.toMap());
-      }
-
-      final batch = _firestore.batch();
-      for (final item in defaultInventory) {
-        final itemDoc = _firestore
-            .collection(FirestoreCollections.inventory)
-            .doc(item.id);
-        batch.set(itemDoc, item.toMap(), SetOptions(merge: true));
-      }
-      await batch.commit();
-    } catch (_) {
-      // Ignore network / offline seeding issues
-    }
+    throw UnsupportedError(
+      'Demo pharmacy inventory cannot be seeded into the live database.',
+    );
   }
 }

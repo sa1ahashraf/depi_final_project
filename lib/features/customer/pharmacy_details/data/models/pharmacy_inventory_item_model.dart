@@ -12,7 +12,10 @@ class PharmacyInventoryItemModel {
   final String description;
   final String category;
   final double price;
+  final bool priceVerified;
   final int quantity;
+  final int reservedQuantity;
+  final bool stockVerified;
   final String unitDescription;
   final MedicineForm form;
   final MedicineIconType iconType;
@@ -29,7 +32,10 @@ class PharmacyInventoryItemModel {
     required this.description,
     required this.category,
     required this.price,
+    this.priceVerified = true,
     required this.quantity,
+    this.reservedQuantity = 0,
+    this.stockVerified = true,
     required this.unitDescription,
     this.form = MedicineForm.tablet,
     this.iconType = MedicineIconType.tablets,
@@ -37,6 +43,17 @@ class PharmacyInventoryItemModel {
     required this.publicVisible,
     required this.updatedAt,
   });
+
+  int get availableQuantity => stockVerified
+      ? (quantity - reservedQuantity).clamp(0, quantity)
+      : 0;
+
+  bool get canPurchase =>
+      stockVerified &&
+      priceVerified &&
+      price > 0 &&
+      isAvailable &&
+      availableQuantity > 0;
 
   factory PharmacyInventoryItemModel.fromMap(
     Map<String, dynamic> map, {
@@ -67,11 +84,16 @@ class PharmacyInventoryItemModel {
       description: map['description'] as String? ?? '',
       category: map['category'] as String? ?? 'جميع الأدوية',
       price: (map['price'] as num?)?.toDouble() ?? 0.0,
+      priceVerified: false,
       quantity: (map['quantity'] as num?)?.toInt() ?? 0,
+      reservedQuantity: (map['reservedQuantity'] as num?)?.toInt() ?? 0,
+      stockVerified: true,
       unitDescription: map['unitDescription'] as String? ?? '20 قرص',
       form: form,
       iconType: iconType,
-      isAvailable: map['isAvailable'] as bool? ?? true,
+      isAvailable: (map['isAvailable'] as bool? ?? true) &&
+          ((map['quantity'] as num?)?.toInt() ?? 0) >
+              ((map['reservedQuantity'] as num?)?.toInt() ?? 0),
       publicVisible: map['publicVisible'] as bool? ?? true,
       updatedAt:
           map['updatedAt'] is Timestamp
@@ -89,7 +111,9 @@ class PharmacyInventoryItemModel {
       'description': description,
       'category': category,
       'price': price,
+      'priceVerified': priceVerified,
       'quantity': quantity,
+      'reservedQuantity': reservedQuantity,
       'unitDescription': unitDescription,
       'form': form.value,
       'iconType': iconType.name,
@@ -108,7 +132,10 @@ class PharmacyInventoryItemModel {
     String? description,
     String? category,
     double? price,
+    bool? priceVerified,
     int? quantity,
+    int? reservedQuantity,
+    bool? stockVerified,
     String? unitDescription,
     MedicineForm? form,
     MedicineIconType? iconType,
@@ -125,7 +152,10 @@ class PharmacyInventoryItemModel {
       description: description ?? this.description,
       category: category ?? this.category,
       price: price ?? this.price,
+      priceVerified: priceVerified ?? this.priceVerified,
       quantity: quantity ?? this.quantity,
+      reservedQuantity: reservedQuantity ?? this.reservedQuantity,
+      stockVerified: stockVerified ?? this.stockVerified,
       unitDescription: unitDescription ?? this.unitDescription,
       form: form ?? this.form,
       iconType: iconType ?? this.iconType,

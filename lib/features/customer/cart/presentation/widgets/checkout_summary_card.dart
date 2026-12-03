@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:depi_final_project/core/theme/app_colors.dart';
 import 'package:depi_final_project/core/theme/app_styles.dart';
+import 'package:depi_final_project/l10n/generated/app_localizations.dart';
 
 class CheckoutSummaryCard extends StatelessWidget {
   final double itemsSubtotal;
@@ -20,12 +21,13 @@ class CheckoutSummaryCard extends StatelessWidget {
 
   static const List<String> paymentOptions = [
     'دفع عند الاستلام',
-    'إكسترا باي InstaPay',
-    'فودافون كاش',
+    'بطاقة بنكية (Paymob)',
+    'محفظة إلكترونية (Paymob - تشمل Vodafone Cash)',
   ];
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final totalDeliveryFee = selectedPharmacyCount * deliveryFeePerPharmacy;
     final grandTotal = itemsSubtotal + totalDeliveryFee;
 
@@ -48,7 +50,7 @@ class CheckoutSummaryCard extends StatelessWidget {
               ),
               const SizedBox(width: 6),
               Text(
-                'طريقة الدفع',
+                l10n.paymentMethod,
                 style: AppTextStyles.labelLarge.copyWith(
                   fontWeight: FontWeight.bold,
                   fontSize: 15,
@@ -63,7 +65,13 @@ class CheckoutSummaryCard extends StatelessWidget {
             children: paymentOptions.map((method) {
               final isSelected = selectedPaymentMethod == method;
               return ChoiceChip(
-                label: Text(method),
+                label: Text(
+                  switch (method) {
+                    'دفع عند الاستلام' => l10n.cashOnDelivery,
+                    'بطاقة بنكية (Paymob)' => l10n.cardPaymob,
+                    _ => l10n.walletPaymob,
+                  },
+                ),
                 selected: isSelected,
                 onSelected: (_) => onPaymentMethodChanged(method),
                 selectedColor: AppColors.primary,
@@ -80,7 +88,7 @@ class CheckoutSummaryCard extends StatelessWidget {
           const Divider(height: 24, color: Color(0xFFF1F5F9)),
 
           Text(
-            'ملخص الفاتورة',
+            l10n.invoiceSummary,
             style: AppTextStyles.labelLarge.copyWith(
               fontWeight: FontWeight.bold,
               fontSize: 15,
@@ -88,14 +96,13 @@ class CheckoutSummaryCard extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           _SummaryRow(
-            label: 'إجمالي الأدوية المحددة',
-            value: '${itemsSubtotal.toStringAsFixed(0)} ج.م',
+            label: l10n.medicineSubtotal,
+            value: '${itemsSubtotal.toStringAsFixed(2)} ${l10n.currency}',
           ),
           const SizedBox(height: 6),
           _SummaryRow(
-            label:
-                'رسوم التوصيل ($selectedPharmacyCount × ${deliveryFeePerPharmacy.toStringAsFixed(0)} ج.م)',
-            value: '${totalDeliveryFee.toStringAsFixed(0)} ج.م',
+            label: l10n.deliveryFee,
+            value: '${totalDeliveryFee.toStringAsFixed(2)} ${l10n.currency}',
           ),
           if (selectedPharmacyCount > 1) ...[
             const SizedBox(height: 8),
@@ -115,7 +122,7 @@ class CheckoutSummaryCard extends StatelessWidget {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'سيتم إنشاء $selectedPharmacyCount طلبات مستقلة (طلب لكل صيدلية) لتتمكن من تتبع كل صيدلية على حدة.',
+                      l10n.multiPharmacyNotice,
                       style: const TextStyle(
                         fontSize: 11.5,
                         color: AppColors.textPrimary,
@@ -132,7 +139,7 @@ class CheckoutSummaryCard extends StatelessWidget {
             children: [
               Flexible(
                 child: Text(
-                  'الإجمالي النهائي',
+                  l10n.finalTotal,
                   style: AppTextStyles.headlineSmall.copyWith(
                     fontWeight: FontWeight.bold,
                     fontSize: 16,
@@ -143,7 +150,7 @@ class CheckoutSummaryCard extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               Text(
-                '${grandTotal.toStringAsFixed(0)} ج.م',
+                '${grandTotal.toStringAsFixed(2)} ${l10n.currency}',
                 style: AppTextStyles.headlineSmall.copyWith(
                   color: AppColors.primary,
                   fontWeight: FontWeight.w800,

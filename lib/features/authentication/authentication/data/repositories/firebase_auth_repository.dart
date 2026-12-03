@@ -3,6 +3,7 @@ import 'package:depi_final_project/core/constants/firestore_collections.dart';
 import 'package:depi_final_project/core/constants/firestore_fields.dart';
 import 'package:depi_final_project/core/enums/pharmacy_status.dart';
 import 'package:depi_final_project/core/enums/user_role.dart';
+import 'package:depi_final_project/core/models/user_model.dart';
 import 'package:depi_final_project/core/utils/auth_validators.dart';
 import 'package:depi_final_project/features/authentication/authentication/data/auth_error_mapper.dart';
 import 'package:depi_final_project/features/authentication/authentication/data/models/auth_destination.dart';
@@ -24,11 +25,62 @@ class FirebaseAuthRepository implements AuthRepository {
   final FirebaseAuth _auth;
   final FirebaseFirestore _firestore;
   final FirebaseStorage _storage;
+  UserModel? _cachedUser;
 
   static const int maxLicenseBytes = 10 * 1024 * 1024; // 10MB
 
   @override
   String? get currentEmail => _auth.currentUser?.email;
+
+  @override
+  String? get currentUserId => _auth.currentUser?.uid;
+
+  @override
+  String? get currentDisplayName =>
+      _cachedUser?.name ?? _auth.currentUser?.displayName;
+
+  @override
+  UserModel? get currentUser => _cachedUser;
+
+  @override
+  Future<UserModel?> fetchCurrentUserProfile() async {
+    final user = _auth.currentUser;
+    if (user == null) {
+      _cachedUser = null;
+      return null;
+    }
+    if (_cachedUser != null && _cachedUser!.id == user.uid) {
+      return _cachedUser;
+    }
+    try {
+      final doc = await _firestore
+          .collection(FirestoreCollections.users)
+          .doc(user.uid)
+          .get();
+      final data = doc.data();
+      if (data != null) {
+        _cachedUser = _userModelFromDoc(user.uid, data);
+        return _cachedUser;
+      }
+    } catch (_) {
+      // Fallback to basic FirebaseAuth user metadata if offline
+    }
+    final fallbackEmail = user.email ?? '';
+    _cachedUser = UserModel(
+      id: user.uid,
+      name: (user.displayName != null && user.displayName!.isNotEmpty)
+          ? user.displayName!
+          : _nameFromEmail(fallbackEmail),
+      email: fallbackEmail,
+      phone: user.phoneNumber ?? '',
+      role: UserRole.customer,
+      photoUrl: user.photoURL,
+      isActive: true,
+      createdAt: DateTime.now(),
+      updatedAt: DateTime.now(),
+    );
+    return _cachedUser;
+  }
 
   // ───────────────────────── Session ─────────────────────────
 
@@ -251,7 +303,10 @@ class FirebaseAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<void> signOut() => _auth.signOut();
+  Future<void> signOut() async {
+    _cachedUser = null;
+    await _auth.signOut();
+  }
 
   // ───────────────────────── Helpers ─────────────────────────
 
@@ -264,21 +319,30 @@ class FirebaseAuthRepository implements AuthRepository {
         .get();
     final data = userDoc.data();
     if (data == null) {
+      _cachedUser = null;
+      await _auth.signOut();
       throw const AuthFailure('بيانات الحساب غير موجودة، تواصل مع الدعم');
     }
     final isActive = data[FirestoreFields.isActive];
     if (isActive is! bool) {
+      _cachedUser = null;
+      await _auth.signOut();
       throw const AuthFailure('بيانات حالة الحساب غير مكتملة، تواصل مع الدعم');
     }
     if (!isActive) {
+      _cachedUser = null;
+      await _auth.signOut();
       throw const AuthFailure('هذا الحساب غير مفعّل، تواصل مع الدعم');
     }
 
     final role = data[FirestoreFields.role];
-    if (role == UserRole.customer.value) return AuthDestination.customerHome;
+    if (role == UserRole.customer.value) {
+      _cachedUser = _userModelFromDoc(user.uid, data);
+      return AuthDestination.customerHome;
+    }
     if (role == UserRole.pharmacy.value) {
       final approval = await _readApproval(user.uid);
-      return switch (approval.status) {
+      final destination = switch (approval.status) {
         PharmacyStatus.pending => AuthDestination.pharmacyPending,
         PharmacyStatus.rejected => AuthDestination.pharmacyRejected,
         PharmacyStatus.approved when approval.isActive =>
@@ -287,8 +351,32 @@ class FirebaseAuthRepository implements AuthRepository {
           'حساب الصيدلية غير مفعّل، تواصل مع الدعم',
         ),
       };
+      _cachedUser = _userModelFromDoc(user.uid, data);
+      return destination;
     }
+    _cachedUser = null;
+    await _auth.signOut();
     throw const AuthFailure('نوع الحساب غير صالح، تواصل مع الدعم');
+  }
+
+  UserModel _userModelFromDoc(String uid, Map<String, dynamic> data) {
+    final createdAt = data[FirestoreFields.createdAt];
+    final updatedAt = data[FirestoreFields.updatedAt];
+    final email = data[FirestoreFields.email] as String? ?? '';
+    return UserModel(
+      id: uid,
+      name: data[FirestoreFields.name] as String? ?? _nameFromEmail(email),
+      email: email,
+      phone: data[FirestoreFields.phone] as String? ?? '',
+      role: UserRole.values.firstWhere(
+        (e) => e.value == data[FirestoreFields.role],
+        orElse: () => UserRole.customer,
+      ),
+      photoUrl: data[FirestoreFields.photoUrl] as String?,
+      isActive: data[FirestoreFields.isActive] as bool? ?? true,
+      createdAt: createdAt is Timestamp ? createdAt.toDate() : DateTime.now(),
+      updatedAt: updatedAt is Timestamp ? updatedAt.toDate() : DateTime.now(),
+    );
   }
 
   Future<PharmacyApprovalInfo> _readApproval(String uid) async {
