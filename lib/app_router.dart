@@ -1,6 +1,8 @@
 import 'package:depi_final_project/features/authentication/authentication/data/repositories/firebase_auth_repository.dart';
 import 'package:depi_final_project/features/authentication/authentication/logic/cubit/auth_cubit.dart';
 import 'package:depi_final_project/features/authentication/authentication/logic/cubit/auth_state.dart';
+import 'package:depi_final_project/features/chat/data/repositories/firebase_chat_repository.dart';
+import 'package:depi_final_project/features/chat/logic/cubits/chat_cubit.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:depi_final_project/core/routing/app_router.dart';
@@ -19,6 +21,7 @@ class MosaedApp extends StatelessWidget {
   final CustomerOrdersCubit? ordersCubit;
   final AuthCubit? authCubit;
   final SharedPreferences? localePreferences;
+  final ChatCubit? chatCubit;
 
   const MosaedApp({
     super.key,
@@ -26,6 +29,7 @@ class MosaedApp extends StatelessWidget {
     this.ordersCubit,
     this.authCubit,
     this.localePreferences,
+    this.chatCubit,
   });
 
   @override
@@ -35,6 +39,10 @@ class MosaedApp extends StatelessWidget {
         BlocProvider(
           create: (context) =>
               authCubit ?? AuthCubit(repository: FirebaseAuthRepository()),
+        ),
+        BlocProvider(
+          create: (context) =>
+              chatCubit ?? ChatCubit(repository: FirebaseChatRepository()),
         ),
         BlocProvider(create: (context) => cartCubit ?? CustomerCartCubit()),
         BlocProvider(
@@ -53,25 +61,25 @@ class MosaedApp extends StatelessWidget {
       child: _AuthSessionSyncWrapper(
         child: BlocBuilder<AppLocaleCubit, Locale>(
           builder: (context, locale) => MaterialApp.router(
-          debugShowCheckedModeBanner: false,
+            debugShowCheckedModeBanner: false,
 
-          // Application Theme
-          theme: AppTheme.lightTheme,
+            // Application Theme
+            theme: AppTheme.lightTheme,
 
-          // Language
-          locale: locale,
-          supportedLocales: AppLocalizations.supportedLocales,
+            // Language
+            locale: locale,
+            supportedLocales: AppLocalizations.supportedLocales,
 
-          // Localization Delegates
-          localizationsDelegates: const [
-            AppLocalizations.delegate,
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
-          ],
+            // Localization Delegates
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
 
-          // Navigation
-          routerConfig: AppRouter.router,
+            // Navigation
+            routerConfig: AppRouter.router,
           ),
         ),
       ),
@@ -115,7 +123,8 @@ class _AuthSessionSyncWrapperState extends State<_AuthSessionSyncWrapper> {
   Widget build(BuildContext context) {
     return BlocListener<AuthCubit, AuthState>(
       listener: (context, state) {
-        final nextUserId = state.user?.id ?? context.read<AuthCubit>().currentUserId;
+        final nextUserId =
+            state.user?.id ?? context.read<AuthCubit>().currentUserId;
         if (nextUserId == _lastSyncedUserId) return;
 
         final previousUserId = _lastSyncedUserId;

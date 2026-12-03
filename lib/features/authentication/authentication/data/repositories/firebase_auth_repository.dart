@@ -92,12 +92,14 @@ class FirebaseAuthRepository implements AuthRepository {
     try {
       await user.reload();
     } on FirebaseAuthException catch (e) {
-      // Account deleted / disabled from the console → force a fresh login.
-      if (e.code == 'user-not-found' || e.code == 'user-disabled') {
+      if (e.code == 'user-not-found' ||
+          e.code == 'user-disabled' ||
+          e.code == 'user-token-expired' ||
+          e.code == 'invalid-user-token') {
         await _auth.signOut();
         return AuthDestination.unauthenticated;
       }
-      // Offline etc.: fall through and use the cached user.
+      if (e.code != 'network-request-failed') rethrow;
     }
 
     final fresh = _auth.currentUser;
@@ -171,7 +173,8 @@ class FirebaseAuthRepository implements AuthRepository {
   Future<AuthDestination> registerPharmacy(
     RegisterPharmacyParams params,
   ) async {
-    if (params.licenseBytes.length > maxLicenseBytes) {
+    final licenseBytes = params.licenseBytes;
+    if (licenseBytes != null && licenseBytes.length > maxLicenseBytes) {
       throw const AuthFailure('حجم ملف الترخيص يجب ألا يتجاوز 10MB');
     }
 
@@ -189,15 +192,17 @@ class FirebaseAuthRepository implements AuthRepository {
       final phone = AuthValidators.normalizePhone(params.phone);
       await created.updateDisplayName(name);
 
-      // 1) Upload the professional licence (PDF).
-      final ref = _storage.ref('pharmacy_licenses/$uid/license.pdf');
-      await ref.putData(
-        params.licenseBytes,
-        SettableMetadata(contentType: 'application/pdf'),
-      );
-      final licenseUrl = await ref.getDownloadURL();
+      String? licenseUrl;
+      if (licenseBytes != null) {
+        final ref = _storage.ref('pharmacy_licenses/$uid/license.pdf');
+        await ref.putData(
+          licenseBytes,
+          SettableMetadata(contentType: 'application/pdf'),
+        );
+        licenseUrl = await ref.getDownloadURL();
+      }
 
-      // 2) users/{uid} + pharmacies/{uid} in a single batch.
+      // 1) users/{uid} + pharmacies/{uid} in a single batch.
       final batch = _firestore.batch();
       batch.set(
         _firestore.collection(FirestoreCollections.users).doc(uid),
@@ -286,7 +291,12 @@ class FirebaseAuthRepository implements AuthRepository {
       throw const AuthFailure('انتهت الجلسة، سجّل الدخول مرة أخرى');
     }
     try {
-      return await _readApproval(user.uid);
+      return await _readApproval(user.uid).timeout(
+        const Duration(seconds: 10),
+        onTimeout: () => throw const AuthFailure(
+          'استغرق تحميل حالة الطلب وقتًا طويلًا، تحقق من الإنترنت وحاول مرة أخرى',
+        ),
+      );
     } catch (e) {
       throw AuthFailure(AuthErrorMapper.map(e));
     }
@@ -313,24 +323,40 @@ class FirebaseAuthRepository implements AuthRepository {
       await _auth.signOut();
       throw const AuthFailure('بيانات الحساب غير موجودة، تواصل مع الدعم');
     }
-    if (data[FirestoreFields.isActive] == false) {
+    final isActive = data[FirestoreFields.isActive];
+    if (isActive is! bool) {
+      _cachedUser = null;
+      await _auth.signOut();
+      throw const AuthFailure('بيانات حالة الحساب غير مكتملة، تواصل مع الدعم');
+    }
+    if (!isActive) {
       _cachedUser = null;
       await _auth.signOut();
       throw const AuthFailure('هذا الحساب غير مفعّل، تواصل مع الدعم');
     }
 
-    _cachedUser = _userModelFromDoc(user.uid, data);
-
     final role = data[FirestoreFields.role];
+    if (role == UserRole.customer.value) {
+      _cachedUser = _userModelFromDoc(user.uid, data);
+      return AuthDestination.customerHome;
+    }
     if (role == UserRole.pharmacy.value) {
       final approval = await _readApproval(user.uid);
-      return switch (approval.status) {
-        PharmacyStatus.approved => AuthDestination.pharmacyHome,
+      final destination = switch (approval.status) {
         PharmacyStatus.pending => AuthDestination.pharmacyPending,
         PharmacyStatus.rejected => AuthDestination.pharmacyRejected,
+        PharmacyStatus.approved when approval.isActive =>
+          AuthDestination.pharmacyHome,
+        PharmacyStatus.approved => throw const AuthFailure(
+          'حساب الصيدلية غير مفعّل، تواصل مع الدعم',
+        ),
       };
+      _cachedUser = _userModelFromDoc(user.uid, data);
+      return destination;
     }
-    return AuthDestination.customerHome;
+    _cachedUser = null;
+    await _auth.signOut();
+    throw const AuthFailure('نوع الحساب غير صالح، تواصل مع الدعم');
   }
 
   UserModel _userModelFromDoc(String uid, Map<String, dynamic> data) {
@@ -362,13 +388,25 @@ class FirebaseAuthRepository implements AuthRepository {
     if (data == null) {
       throw const AuthFailure('لم يتم العثور على بيانات الصيدلية');
     }
-    final status = PharmacyStatus.values.firstWhere(
-      (s) => s.value == data[FirestoreFields.approvalStatus],
-      orElse: () => PharmacyStatus.pending,
-    );
+    final statusValue = data[FirestoreFields.approvalStatus];
+    final status = switch (statusValue) {
+      'pending' => PharmacyStatus.pending,
+      'approved' => PharmacyStatus.approved,
+      'rejected' => PharmacyStatus.rejected,
+      _ => throw const AuthFailure(
+        'حالة اعتماد الصيدلية غير صالحة، تواصل مع الدعم',
+      ),
+    };
+    final isActive = data[FirestoreFields.isActive];
+    if (isActive is! bool) {
+      throw const AuthFailure(
+        'بيانات حالة الصيدلية غير مكتملة، تواصل مع الدعم',
+      );
+    }
     return PharmacyApprovalInfo(
       status: status,
       rejectionReason: data[FirestoreFields.rejectionReason] as String?,
+      isActive: isActive,
     );
   }
 

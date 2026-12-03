@@ -6,6 +6,7 @@ import 'package:depi_final_project/features/authentication/authentication/data/m
 import 'package:depi_final_project/features/authentication/authentication/data/models/register_pharmacy_params.dart';
 import 'package:depi_final_project/features/authentication/authentication/data/repositories/auth_repository.dart';
 import 'package:depi_final_project/features/authentication/authentication/logic/cubit/auth_state.dart';
+import 'package:depi_final_project/core/enums/pharmacy_status.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 class AuthCubit extends Cubit<AuthState> {
@@ -39,17 +40,22 @@ class AuthCubit extends Cubit<AuthState> {
       } else {
         emit(
           AuthState(
-            status: state.status,
+            status: AuthStatus.success,
             destination: destination,
             user: repository.currentUser,
           ),
         );
       }
       return destination;
-    } catch (_) {
-      // Any failure while restoring the session → send the user to login.
-      emit(const AuthState());
-      return AuthDestination.unauthenticated;
+    } catch (e) {
+      emit(
+        AuthState(
+          status: AuthStatus.failure,
+          user: state.user,
+          errorMessage: AuthErrorMapper.map(e),
+        ),
+      );
+      rethrow;
     }
   }
 
@@ -120,8 +126,7 @@ class AuthCubit extends Cubit<AuthState> {
             AuthState(
               status: AuthStatus.failure,
               user: state.user,
-              errorMessage:
-                  'لم يتم توثيق البريد بعد، افتح الرابط في رسالتنا ثم حاول مرة أخرى',
+              errorMessage: 'لم يتم توثيق البريد بعد، افتح الرابط في رسالتنا ثم حاول مرة أخرى',
             ),
           );
         }
@@ -175,8 +180,47 @@ class AuthCubit extends Cubit<AuthState> {
 
   // ─────────── Pharmacy approval ───────────
 
-  /// Re-checks the approval status and moves on once the pharmacy is approved.
-  Future<void> refreshPharmacyApproval() => _run(repository.resolveSession);
+  /// Re-checks approval directly without reloading the Firebase Auth session.
+  Future<PharmacyApprovalInfo?> refreshPharmacyApproval() async {
+    final previousDestination = state.destination;
+    emit(
+      AuthState(
+        status: AuthStatus.loading,
+        destination: previousDestination,
+        user: state.user,
+      ),
+    );
+    try {
+      final approval = await repository.fetchPharmacyApproval();
+      final destination = switch (approval.status) {
+        PharmacyStatus.pending => AuthDestination.pharmacyPending,
+        PharmacyStatus.rejected => AuthDestination.pharmacyRejected,
+        PharmacyStatus.approved when approval.isActive =>
+          AuthDestination.pharmacyHome,
+        PharmacyStatus.approved => throw const AuthFailure(
+          'حساب الصيدلية غير مفعّل، تواصل مع الدعم',
+        ),
+      };
+      emit(
+        AuthState(
+          status: AuthStatus.success,
+          destination: destination,
+          user: state.user ?? repository.currentUser,
+        ),
+      );
+      return approval;
+    } catch (e) {
+      emit(
+        AuthState(
+          status: AuthStatus.failure,
+          destination: previousDestination,
+          user: state.user,
+          errorMessage: AuthErrorMapper.map(e),
+        ),
+      );
+      return null;
+    }
+  }
 
   Future<PharmacyApprovalInfo> fetchPharmacyApproval() =>
       repository.fetchPharmacyApproval();

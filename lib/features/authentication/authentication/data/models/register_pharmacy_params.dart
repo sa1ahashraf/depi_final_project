@@ -7,8 +7,8 @@ class RegisterPharmacyParams {
   final String address;
   final double latitude;
   final double longitude;
-  final Uint8List licenseBytes;
-  final String licenseFileName;
+  final Uint8List? licenseBytes;
+  final String? licenseFileName;
 
   const RegisterPharmacyParams({
     required this.email,
@@ -17,7 +17,7 @@ class RegisterPharmacyParams {
     required this.address,
     required this.latitude,
     required this.longitude,
-    required this.licenseBytes,
-    required this.licenseFileName,
+    this.licenseBytes,
+    this.licenseFileName,
   });
 }
