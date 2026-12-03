@@ -20,8 +20,8 @@ class CheckoutSummaryCard extends StatelessWidget {
 
   static const List<String> paymentOptions = [
     'دفع عند الاستلام',
-    'إكسترا باي InstaPay',
-    'فودافون كاش',
+    'بطاقة بنكية (Paymob)',
+    'محفظة إلكترونية (Paymob - تشمل Vodafone Cash)',
   ];
 
   @override

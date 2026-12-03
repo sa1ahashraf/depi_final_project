@@ -6,6 +6,7 @@ import 'package:depi_final_project/features/customer/pharmacy_details/data/model
 import 'package:depi_final_project/features/customer/pharmacy_details/data/repositories/pharmacy_details_repository.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/data/repositories/sample_medicines_data.dart';
 import 'package:depi_final_project/features/customer/pharmacy_search/data/repositories/firebase_pharmacy_search_repository.dart';
+import 'package:depi_final_project/features/customer/shared/services/pharmacy_api_service.dart';
 
 class FirebasePharmacyDetailsRepository implements PharmacyDetailsRepository {
   final FirebaseFirestore _firestore;
@@ -75,6 +76,11 @@ class FirebasePharmacyDetailsRepository implements PharmacyDetailsRepository {
   Stream<List<PharmacyInventoryItemModel>> getPharmacyInventoryStream(
     String pharmacyId,
   ) async* {
+    if (PharmacyApiService.isApiBackedPharmacy(pharmacyId)) {
+      yield* PharmacyApiService().watchApiPharmacyInventory(pharmacyId);
+      return;
+    }
+
     final items = getInventoryForPharmacy(pharmacyId);
     yield items;
     yield* _firestore

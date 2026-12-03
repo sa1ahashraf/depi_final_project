@@ -44,6 +44,7 @@ class PharmacyDetailsState extends Equatable {
     double? cartTotal,
     int? cartItemCount,
     String? errorMessage,
+    bool clearErrorMessage = false,
   }) {
     return PharmacyDetailsState(
       status: status ?? this.status,
@@ -56,7 +57,9 @@ class PharmacyDetailsState extends Equatable {
       cart: cart ?? this.cart,
       cartTotal: cartTotal ?? this.cartTotal,
       cartItemCount: cartItemCount ?? this.cartItemCount,
-      errorMessage: errorMessage ?? this.errorMessage,
+      errorMessage: clearErrorMessage
+          ? null
+          : errorMessage ?? this.errorMessage,
     );
   }
 

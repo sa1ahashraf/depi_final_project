@@ -5,19 +5,24 @@ import 'package:depi_final_project/features/customer/pharmacy_details/data/model
 import 'package:depi_final_project/features/customer/pharmacy_details/data/models/pharmacy_inventory_item_model.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/data/repositories/firebase_pharmacy_details_repository.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/data/repositories/pharmacy_details_repository.dart';
+import 'package:depi_final_project/features/customer/shared/services/medicine_api_service.dart';
 import 'pharmacy_details_state.dart';
 
 class PharmacyDetailsCubit extends Cubit<PharmacyDetailsState> {
   final PharmacyDetailsRepository repository;
+  final MedicineApiService medicineApiService;
   StreamSubscription<PharmacyDetailModel>? _pharmacySubscription;
   StreamSubscription<List<PharmacyInventoryItemModel>>? _inventorySubscription;
+  int _priceRefreshGeneration = 0;
 
   PharmacyDetailsCubit({
     required this.repository,
+    MedicineApiService? medicineApiService,
     String pharmacyId = 'pharmacy_al_nour',
     PharmacyDetailModel? initialPharmacy,
     String initialSearchQuery = '',
-  }) : super(
+  }) : medicineApiService = medicineApiService ?? MedicineApiService(),
+       super(
         PharmacyDetailsState(
           status: PharmacyDetailsStatus.loaded,
           pharmacy: initialPharmacy ??
@@ -53,7 +58,6 @@ class PharmacyDetailsCubit extends Cubit<PharmacyDetailsState> {
             emit(
               state.copyWith(
                 pharmacy: pharmacy,
-                status: PharmacyDetailsStatus.loaded,
               ),
             );
           },
@@ -71,20 +75,7 @@ class PharmacyDetailsCubit extends Cubit<PharmacyDetailsState> {
         .getPharmacyInventoryStream(pharmacyId)
         .listen(
           (items) {
-            final categories = _extractCategories(items);
-            final filtered = _filterItems(
-              items,
-              state.selectedCategory,
-              state.searchQuery,
-            );
-            emit(
-              state.copyWith(
-                allItems: items,
-                filteredItems: filtered,
-                categories: categories,
-                status: PharmacyDetailsStatus.loaded,
-              ),
-            );
+            unawaited(_applyOfficialPrices(items));
           },
           onError: (dynamic error) {
             emit(
@@ -95,6 +86,37 @@ class PharmacyDetailsCubit extends Cubit<PharmacyDetailsState> {
             );
           },
         );
+  }
+
+  Future<void> _applyOfficialPrices(
+    List<PharmacyInventoryItemModel> items,
+  ) async {
+    final generation = ++_priceRefreshGeneration;
+    try {
+      final pricedItems = await medicineApiService.applyOfficialPrices(items);
+      if (isClosed || generation != _priceRefreshGeneration) return;
+      emit(
+        state.copyWith(
+          allItems: pricedItems,
+          filteredItems: _filterItems(
+            pricedItems,
+            state.selectedCategory,
+            state.searchQuery,
+          ),
+          categories: _extractCategories(pricedItems),
+          status: PharmacyDetailsStatus.loaded,
+          clearErrorMessage: true,
+        ),
+      );
+    } on Exception catch (error) {
+      if (isClosed || generation != _priceRefreshGeneration) return;
+      emit(
+        state.copyWith(
+          status: PharmacyDetailsStatus.error,
+          errorMessage: 'تعذر تحديث أسعار الأدوية: $error',
+        ),
+      );
+    }
   }
 
   void selectCategory(String category) {

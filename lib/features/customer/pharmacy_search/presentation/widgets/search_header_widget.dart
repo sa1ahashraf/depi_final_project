@@ -7,6 +7,11 @@ class SearchHeaderWidget extends StatelessWidget {
   final int cartItemCount;
   final VoidCallback? onOpenOrders;
   final int activeOrdersCount;
+  final bool isAuthenticated;
+  final String? userName;
+  final String? userEmail;
+  final VoidCallback? onSignOut;
+  final VoidCallback? onSignIn;
 
   const SearchHeaderWidget({
     super.key,
@@ -16,6 +21,11 @@ class SearchHeaderWidget extends StatelessWidget {
     this.cartItemCount = 0,
     this.onOpenOrders,
     this.activeOrdersCount = 0,
+    this.isAuthenticated = false,
+    this.userName,
+    this.userEmail,
+    this.onSignOut,
+    this.onSignIn,
   });
 
   @override
@@ -122,6 +132,21 @@ class SearchHeaderWidget extends StatelessWidget {
                         ),
                       ),
                     ),
+                    if (isAuthenticated &&
+                        ((userName ?? '').isNotEmpty ||
+                            (userEmail ?? '').isNotEmpty)) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        'مرحباً، ${(userName != null && userName!.isNotEmpty) ? userName! : userEmail!}',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: const Color(0xFF005C53),
+                          fontWeight: FontWeight.w600,
+                          fontSize: 11.5,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -156,6 +181,100 @@ class SearchHeaderWidget extends StatelessWidget {
                       color: Color(0xFF005C53),
                       size: 22,
                     ),
+                  ),
+                ),
+              ],
+              if (isAuthenticated && onSignOut != null) ...[
+                const SizedBox(width: 4),
+                PopupMenuButton<String>(
+                  tooltip: 'حسابي',
+                  padding: const EdgeInsets.all(6),
+                  icon: const Icon(
+                    Icons.account_circle_outlined,
+                    color: Color(0xFF005C53),
+                    size: 24,
+                  ),
+                  onSelected: (value) {
+                    if (value == 'orders') {
+                      onOpenOrders?.call();
+                    } else if (value == 'logout') {
+                      onSignOut?.call();
+                    }
+                  },
+                  itemBuilder: (context) => [
+                    PopupMenuItem<String>(
+                      enabled: false,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            (userName != null && userName!.isNotEmpty)
+                                ? userName!
+                                : 'حساب العميل',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF0F172A),
+                              fontSize: 13,
+                            ),
+                          ),
+                          if (userEmail != null && userEmail!.isNotEmpty)
+                            Text(
+                              userEmail!,
+                              style: const TextStyle(
+                                color: Color(0xFF64748B),
+                                fontSize: 11,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const PopupMenuDivider(),
+                    if (onOpenOrders != null)
+                      const PopupMenuItem<String>(
+                        value: 'orders',
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.receipt_long_outlined,
+                              size: 18,
+                              color: Color(0xFF005C53),
+                            ),
+                            SizedBox(width: 8),
+                            Text('طلباتي'),
+                          ],
+                        ),
+                      ),
+                    const PopupMenuItem<String>(
+                      value: 'logout',
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.logout_rounded,
+                            size: 18,
+                            color: Color(0xFFDC2626),
+                          ),
+                          SizedBox(width: 8),
+                          Text(
+                            'تسجيل الخروج',
+                            style: TextStyle(color: Color(0xFFDC2626)),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ] else if (!isAuthenticated && onSignIn != null) ...[
+                const SizedBox(width: 4),
+                IconButton(
+                  onPressed: onSignIn,
+                  tooltip: 'تسجيل الدخول',
+                  padding: const EdgeInsets.all(6),
+                  constraints: const BoxConstraints(),
+                  icon: const Icon(
+                    Icons.login_rounded,
+                    color: Color(0xFF005C53),
+                    size: 22,
                   ),
                 ),
               ],

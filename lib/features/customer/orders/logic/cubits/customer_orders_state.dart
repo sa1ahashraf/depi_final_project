@@ -76,6 +76,7 @@ class CustomerOrdersState {
     OrderHistoryFilter? filter,
     List<AddressModel>? savedAddresses,
     AddressModel? selectedAddress,
+    bool clearSelectedAddress = false,
     List<OrderModel>? lastCreatedOrders,
     String? errorMessage,
     bool clearError = false,
@@ -85,7 +86,8 @@ class CustomerOrdersState {
       orders: orders ?? this.orders,
       filter: filter ?? this.filter,
       savedAddresses: savedAddresses ?? this.savedAddresses,
-      selectedAddress: selectedAddress ?? this.selectedAddress,
+      selectedAddress:
+          clearSelectedAddress ? null : (selectedAddress ?? this.selectedAddress),
       lastCreatedOrders: lastCreatedOrders ?? this.lastCreatedOrders,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
     );

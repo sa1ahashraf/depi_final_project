@@ -4,10 +4,12 @@ import 'package:depi_final_project/features/customer/pharmacy_details/data/model
 class CustomerCartState {
   final Map<String, CartItemModel> items;
   final Set<String> selectedPharmacyIds;
+  final String? priceRefreshError;
 
   const CustomerCartState({
     this.items = const {},
     this.selectedPharmacyIds = const {},
+    this.priceRefreshError,
   });
 
   bool get isEmpty => items.isEmpty;
@@ -73,10 +75,15 @@ class CustomerCartState {
   CustomerCartState copyWith({
     Map<String, CartItemModel>? items,
     Set<String>? selectedPharmacyIds,
+    String? priceRefreshError,
+    bool clearPriceRefreshError = false,
   }) {
     return CustomerCartState(
       items: items ?? this.items,
       selectedPharmacyIds: selectedPharmacyIds ?? this.selectedPharmacyIds,
+      priceRefreshError: clearPriceRefreshError
+          ? null
+          : priceRefreshError ?? this.priceRefreshError,
     );
   }
 }

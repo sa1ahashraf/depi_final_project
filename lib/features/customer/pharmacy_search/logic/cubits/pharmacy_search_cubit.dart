@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:depi_final_project/core/enums/medicine_form.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/data/models/pharmacy_detail_model.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/data/models/pharmacy_inventory_item_model.dart';
+import 'package:depi_final_project/features/customer/shared/services/medicine_api_service.dart';
 import '../../data/models/pharmacy_search_result_model.dart';
 import '../../data/models/pharmacy_sort_option.dart';
 import '../../data/models/search_filter_options.dart';
@@ -12,11 +13,16 @@ import 'pharmacy_search_state.dart';
 
 class PharmacySearchCubit extends Cubit<PharmacySearchState> {
   final PharmacySearchRepository repository;
+  final MedicineApiService medicineApiService;
   StreamSubscription<List<PharmacyDetailModel>>? _pharmaciesSubscription;
   StreamSubscription<List<PharmacyInventoryItemModel>>? _inventoriesSubscription;
+  int _priceRefreshGeneration = 0;
 
-  PharmacySearchCubit({required this.repository})
-    : super(
+  PharmacySearchCubit({
+    required this.repository,
+    MedicineApiService? medicineApiService,
+  }) : medicineApiService = medicineApiService ?? MedicineApiService(),
+       super(
         PharmacySearchState(
           status: PharmacySearchStatus.loaded,
           allPharmacies: FirebasePharmacySearchRepository.defaultPharmacies,
@@ -59,7 +65,6 @@ class PharmacySearchCubit extends Cubit<PharmacySearchState> {
             allPharmacies: pharmacies,
             results: results,
             categories: categories,
-            status: PharmacySearchStatus.loaded,
           ),
         );
       },
@@ -75,22 +80,7 @@ class PharmacySearchCubit extends Cubit<PharmacySearchState> {
 
     _inventoriesSubscription = repository.getAllInventoriesStream().listen(
       (inventories) {
-        final categories = _extractCategories(inventories);
-        final results = _computeResults(
-          state.allPharmacies,
-          inventories,
-          state.searchQuery,
-          state.sortOption,
-          state.filters,
-        );
-        emit(
-          state.copyWith(
-            allInventories: inventories,
-            results: results,
-            categories: categories,
-            status: PharmacySearchStatus.loaded,
-          ),
-        );
+        unawaited(_applyOfficialPrices(inventories));
       },
       onError: (dynamic error) {
         emit(
@@ -103,6 +93,41 @@ class PharmacySearchCubit extends Cubit<PharmacySearchState> {
     );
   }
 
+  Future<void> _applyOfficialPrices(
+    List<PharmacyInventoryItemModel> inventories,
+  ) async {
+    final generation = ++_priceRefreshGeneration;
+    try {
+      final pricedInventories = await medicineApiService.applyOfficialPrices(
+        inventories,
+      );
+      if (isClosed || generation != _priceRefreshGeneration) return;
+      emit(
+        state.copyWith(
+          allInventories: pricedInventories,
+          results: _computeResults(
+            state.allPharmacies,
+            pricedInventories,
+            state.searchQuery,
+            state.sortOption,
+            state.filters,
+          ),
+          categories: _extractCategories(pricedInventories),
+          status: PharmacySearchStatus.loaded,
+          clearErrorMessage: true,
+        ),
+      );
+    } on Exception catch (error) {
+      if (isClosed || generation != _priceRefreshGeneration) return;
+      emit(
+        state.copyWith(
+          status: PharmacySearchStatus.error,
+          errorMessage: 'تعذر تحديث أسعار الأدوية: $error',
+        ),
+      );
+    }
+  }
+
   void updateSearchQuery(String query) {
     final results = _computeResults(
       state.allPharmacies,
@@ -111,7 +136,60 @@ class PharmacySearchCubit extends Cubit<PharmacySearchState> {
       state.sortOption,
       state.filters,
     );
-    emit(state.copyWith(searchQuery: query, results: results));
+    emit(
+      state.copyWith(
+        searchQuery: query,
+        results: results,
+        status: PharmacySearchStatus.loaded,
+        clearErrorMessage: true,
+      ),
+    );
+
+    if (query.trim().length >= 2) {
+      unawaited(_enrichFromMedicineApi(query.trim()));
+    }
+  }
+
+  Future<void> _enrichFromMedicineApi(String query) async {
+    try {
+      final apiItems = await medicineApiService.searchMedicinesFromApi(query);
+      if (isClosed || apiItems.isEmpty || state.searchQuery.trim() != query) {
+        return;
+      }
+      final officialInventories = await medicineApiService.applyOfficialPrices(
+        state.allInventories,
+      );
+      final byId = <String, PharmacyInventoryItemModel>{
+        for (final item in officialInventories) item.id: item,
+      };
+      for (final item in apiItems) {
+        byId[item.id] = item;
+      }
+      final mergedInventories = byId.values.toList();
+      final results = _computeResults(
+        state.allPharmacies,
+        mergedInventories,
+        state.searchQuery,
+        state.sortOption,
+        state.filters,
+      );
+      emit(
+        state.copyWith(
+          allInventories: mergedInventories,
+          results: results,
+          status: PharmacySearchStatus.loaded,
+          clearErrorMessage: true,
+        ),
+      );
+    } on Exception catch (error) {
+      if (isClosed || state.searchQuery.trim() != query) return;
+      emit(
+        state.copyWith(
+          status: PharmacySearchStatus.error,
+          errorMessage: 'تعذر تحديث أسعار الأدوية: $error',
+        ),
+      );
+    }
   }
 
   void clearSearch() {

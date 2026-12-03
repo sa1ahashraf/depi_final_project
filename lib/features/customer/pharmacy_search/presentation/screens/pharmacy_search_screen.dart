@@ -10,6 +10,8 @@ import 'package:depi_final_project/features/customer/pharmacy_details/data/repos
 import 'package:depi_final_project/features/customer/pharmacy_details/presentation/screens/pharmacy_details_screen.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/presentation/widgets/cart_bottom_sheet_widget.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/presentation/widgets/floating_cart_bar.dart';
+import 'package:depi_final_project/features/customer/shared/customer_auth_helper.dart';
+import 'package:depi_final_project/features/customer/shared/widgets/customer_bottom_nav_bar.dart';
 import '../../data/models/pharmacy_search_result_model.dart';
 import '../../data/repositories/firebase_pharmacy_search_repository.dart';
 import '../../data/repositories/pharmacy_search_repository.dart';
@@ -56,7 +58,7 @@ class PharmacySearchScreen extends StatelessWidget {
   }
 }
 
-class _PharmacySearchView extends StatelessWidget {
+class _PharmacySearchView extends StatefulWidget {
   final PharmacyDetailsRepository? pharmacyDetailsRepository;
   final ValueChanged<PharmacySearchResultModel>? onPharmacySelected;
 
@@ -66,7 +68,28 @@ class _PharmacySearchView extends StatelessWidget {
   });
 
   @override
+  State<_PharmacySearchView> createState() => _PharmacySearchViewState();
+}
+
+class _PharmacySearchViewState extends State<_PharmacySearchView> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final authCubit = CustomerAuthHelper.maybeRead(context);
+      if (authCubit != null &&
+          authCubit.isAuthenticated &&
+          authCubit.currentUser == null) {
+        authCubit.refreshCurrentUserProfile();
+      }
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final authCubit = CustomerAuthHelper.maybeWatch(context);
+
     CustomerCartCubit? cartCubit;
     try {
       cartCubit = context.watch<CustomerCartCubit>();
@@ -83,6 +106,7 @@ class _PharmacySearchView extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: const Color(0xFFFAFCFC),
+      bottomNavigationBar: const CustomerBottomNavBar(currentIndex: 0),
       body: SafeArea(
         child: BlocConsumer<PharmacySearchCubit, PharmacySearchState>(
           listener: (context, state) {
@@ -98,7 +122,7 @@ class _PharmacySearchView extends StatelessWidget {
           builder: (context, state) {
             return Column(
               children: [
-                // Top Header (Title, live coverage, location, Cart & Orders shortcuts)
+                // Top Header (Title, live coverage, location, Account, Cart & Orders shortcuts)
                 SearchHeaderWidget(
                   onBack: () => Navigator.of(context).maybePop(),
                   onChangeLocation: () {
@@ -108,6 +132,15 @@ class _PharmacySearchView extends StatelessWidget {
                       type: FeedbackType.information,
                     );
                   },
+                  isAuthenticated: authCubit?.isAuthenticated ?? false,
+                  userName: authCubit?.currentUserName,
+                  userEmail: authCubit?.currentEmail,
+                  onSignOut: authCubit != null
+                      ? () => CustomerAuthHelper.confirmAndSignOut(context)
+                      : null,
+                  onSignIn: authCubit != null
+                      ? () => CustomerAuthHelper.navigateToLogin(context)
+                      : null,
                   cartItemCount: cartCubit?.state.totalItemCount ?? 0,
                   onOpenCart: cartCubit != null
                       ? () => Navigator.of(context).push(
@@ -118,11 +151,19 @@ class _PharmacySearchView extends StatelessWidget {
                       : null,
                   activeOrdersCount: ordersCubit?.state.activeOrdersCount ?? 0,
                   onOpenOrders: ordersCubit != null
-                      ? () => Navigator.of(context).push(
+                      ? () {
+                          if (!CustomerAuthHelper.ensureAuthenticated(
+                            context,
+                            message: 'يرجى تسجيل الدخول لعرض طلباتك',
+                          )) {
+                            return;
+                          }
+                          Navigator.of(context).push(
                             MaterialPageRoute(
                               builder: (_) => const CustomerOrdersScreen(),
                             ),
-                          )
+                          );
+                        }
                       : null,
                 ),
 
@@ -292,8 +333,8 @@ class _PharmacySearchView extends StatelessWidget {
     PharmacySearchResultModel result,
     String currentSearchQuery,
   ) {
-    if (onPharmacySelected != null) {
-      onPharmacySelected!(result);
+    if (widget.onPharmacySelected != null) {
+      widget.onPharmacySelected!(result);
       return;
     }
     // Navigates to PharmacyDetailsScreen for the chosen pharmacy carrying forward search query
@@ -302,7 +343,7 @@ class _PharmacySearchView extends StatelessWidget {
         builder: (context) => PharmacyDetailsScreen(
           pharmacyId: result.pharmacy.id,
           pharmacy: result.pharmacy,
-          repository: pharmacyDetailsRepository,
+          repository: widget.pharmacyDetailsRepository,
           preloadCartForDemo: false,
           initialSearchQuery: currentSearchQuery,
         ),
@@ -334,6 +375,12 @@ class _PharmacySearchView extends StatelessWidget {
               },
               onCheckout: () {
                 Navigator.pop(sheetContext);
+                if (!CustomerAuthHelper.ensureAuthenticated(
+                  context,
+                  message: 'يرجى تسجيل الدخول لإتمام الطلب',
+                )) {
+                  return;
+                }
                 Navigator.of(context).push(
                   MaterialPageRoute(
                     builder: (_) => const CustomerCartScreen(),
@@ -343,6 +390,12 @@ class _PharmacySearchView extends StatelessWidget {
               onCheckoutSelected: (selectedPharmacies, total) {
                 cartCubit.setSelectedPharmacies(selectedPharmacies);
                 Navigator.pop(sheetContext);
+                if (!CustomerAuthHelper.ensureAuthenticated(
+                  context,
+                  message: 'يرجى تسجيل الدخول لإتمام الطلب',
+                )) {
+                  return;
+                }
                 Navigator.of(context).push(
                   MaterialPageRoute(
                     builder: (_) => const CustomerCartScreen(),

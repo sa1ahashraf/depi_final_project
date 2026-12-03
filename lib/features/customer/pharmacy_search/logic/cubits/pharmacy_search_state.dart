@@ -51,6 +51,7 @@ class PharmacySearchState {
     List<PharmacySearchResultModel>? results,
     List<String>? categories,
     String? errorMessage,
+    bool clearErrorMessage = false,
   }) {
     return PharmacySearchState(
       status: status ?? this.status,
@@ -61,7 +62,7 @@ class PharmacySearchState {
       allInventories: allInventories ?? this.allInventories,
       results: results ?? this.results,
       categories: categories ?? this.categories,
-      errorMessage: errorMessage ?? this.errorMessage,
+      errorMessage: clearErrorMessage ? null : errorMessage ?? this.errorMessage,
     );
   }
 }

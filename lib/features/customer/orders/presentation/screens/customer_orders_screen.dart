@@ -11,6 +11,7 @@ import 'package:depi_final_project/features/customer/orders/logic/cubits/custome
 import 'package:depi_final_project/features/customer/orders/logic/cubits/customer_orders_state.dart';
 import 'package:depi_final_project/features/customer/orders/presentation/screens/order_tracking_screen.dart';
 import 'package:depi_final_project/features/customer/orders/presentation/widgets/order_history_card.dart';
+import 'package:depi_final_project/features/customer/shared/widgets/customer_bottom_nav_bar.dart';
 
 class CustomerOrdersScreen extends StatelessWidget {
   const CustomerOrdersScreen({super.key});
@@ -19,6 +20,7 @@ class CustomerOrdersScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
+      bottomNavigationBar: const CustomerBottomNavBar(currentIndex: 2),
       appBar: AppBar(
         title: const Text('طلباتي وسجل الطلبات'),
         actions: [

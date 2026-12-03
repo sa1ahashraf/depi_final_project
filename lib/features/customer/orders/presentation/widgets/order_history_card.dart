@@ -198,6 +198,23 @@ class OrderHistoryCard extends StatelessWidget {
                               fontSize: 16,
                             ),
                           ),
+                          const SizedBox(height: 2),
+                          Text(
+                            order.isRefunded
+                                ? 'تم الاسترداد • ${order.paymentMethodLabel}'
+                                : order.isPaid
+                                ? 'تم الدفع • ${order.paymentMethodLabel}'
+                                : order.paymentMethodLabel,
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w600,
+                              color: order.isRefunded
+                                  ? const Color(0xFFB45309)
+                                  : order.isPaid
+                                  ? const Color(0xFF047857)
+                                  : const Color(0xFF64748B),
+                            ),
+                          ),
                         ],
                       ),
                       Wrap(

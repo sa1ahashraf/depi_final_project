@@ -164,15 +164,17 @@ class FirebasePharmacySearchRepository implements PharmacySearchRepository {
           .snapshots();
 
       await for (final snapshot in snapshots) {
-        if (snapshot.docs.isNotEmpty) {
-          final loaded = snapshot.docs.map((doc) {
-            return PharmacyDetailModel.fromMap(
-              doc.data(),
-              documentId: doc.id,
-            );
-          }).toList();
-          yield loaded;
+        final byId = <String, PharmacyDetailModel>{
+          for (final p in defaultPharmacies) p.id: p,
+        };
+        for (final doc in snapshot.docs) {
+          final model = PharmacyDetailModel.fromMap(
+            doc.data(),
+            documentId: doc.id,
+          );
+          byId[model.id] = model;
         }
+        yield byId.values.toList();
       }
     } catch (_) {
       // Fallback kept
@@ -182,8 +184,8 @@ class FirebasePharmacySearchRepository implements PharmacySearchRepository {
   @override
   Stream<List<PharmacyInventoryItemModel>> getAllInventoriesStream() async* {
     final multiInventory = generateMultiPharmacyInventory();
-    final allItems = multiInventory.values.expand((list) => list).toList();
-    yield allItems;
+    final baseItems = multiInventory.values.expand((list) => list).toList();
+    yield baseItems;
 
     try {
       final snapshots = _firestore
@@ -192,15 +194,17 @@ class FirebasePharmacySearchRepository implements PharmacySearchRepository {
           .snapshots();
 
       await for (final snapshot in snapshots) {
-        if (snapshot.docs.isNotEmpty) {
-          final loaded = snapshot.docs.map((doc) {
-            return PharmacyInventoryItemModel.fromMap(
-              doc.data(),
-              documentId: doc.id,
-            );
-          }).toList();
-          yield loaded;
+        final byId = <String, PharmacyInventoryItemModel>{
+          for (final item in baseItems) item.id: item,
+        };
+        for (final doc in snapshot.docs) {
+          final item = PharmacyInventoryItemModel.fromMap(
+            doc.data(),
+            documentId: doc.id,
+          );
+          byId[item.id] = item;
         }
+        yield byId.values.toList();
       }
     } catch (_) {
       // Fallback kept

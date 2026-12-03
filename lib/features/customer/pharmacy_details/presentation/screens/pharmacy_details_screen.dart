@@ -19,6 +19,8 @@ import 'package:depi_final_project/features/customer/pharmacy_details/presentati
 import 'package:depi_final_project/features/customer/pharmacy_details/presentation/widgets/missing_medicine_card.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/presentation/widgets/pharmacy_header_widget.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/presentation/widgets/pharmacy_info_card.dart';
+import 'package:depi_final_project/features/customer/shared/customer_auth_helper.dart';
+import 'package:depi_final_project/features/customer/shared/widgets/customer_bottom_nav_bar.dart';
 
 class PharmacyDetailsScreen extends StatelessWidget {
   final String pharmacyId;
@@ -60,11 +62,32 @@ class PharmacyDetailsScreen extends StatelessWidget {
   }
 }
 
-class _PharmacyDetailsView extends StatelessWidget {
+class _PharmacyDetailsView extends StatefulWidget {
   const _PharmacyDetailsView();
 
   @override
+  State<_PharmacyDetailsView> createState() => _PharmacyDetailsViewState();
+}
+
+class _PharmacyDetailsViewState extends State<_PharmacyDetailsView> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final authCubit = CustomerAuthHelper.maybeRead(context);
+      if (authCubit != null &&
+          authCubit.isAuthenticated &&
+          authCubit.currentUser == null) {
+        authCubit.refreshCurrentUserProfile();
+      }
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
+    CustomerAuthHelper.maybeWatch(context);
+
     CustomerCartCubit? cartCubit;
     try {
       cartCubit = context.watch<CustomerCartCubit>();
@@ -74,6 +97,7 @@ class _PharmacyDetailsView extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: const Color(0xFFFAFCFC),
+      bottomNavigationBar: const CustomerBottomNavBar(currentIndex: 0),
       body: SafeArea(
         child: BlocConsumer<PharmacyDetailsCubit, PharmacyDetailsState>(
           listener: (context, state) {
@@ -174,6 +198,13 @@ class _PharmacyDetailsView extends StatelessWidget {
                             return MedicineCardWidget(
                               item: item,
                               onAddToCart: () {
+                                if (!CustomerAuthHelper.ensureAuthenticated(
+                                  context,
+                                  message:
+                                      'يرجى تسجيل الدخول لإضافة الأدوية إلى السلة',
+                                )) {
+                                  return;
+                                }
                                 final added = context
                                     .read<PharmacyDetailsCubit>()
                                     .addToCart(item);
@@ -244,6 +275,19 @@ class _PharmacyDetailsView extends StatelessWidget {
   }
 
   void _showChatDialog(BuildContext context, String pharmacyName) {
+    if (!CustomerAuthHelper.ensureAuthenticated(
+      context,
+      message: 'يرجى تسجيل الدخول للتواصل مع الصيدلية',
+    )) {
+      return;
+    }
+
+    final authCubit = CustomerAuthHelper.maybeRead(context);
+    final customerLabel =
+        (authCubit?.currentUserName ?? '').isNotEmpty
+            ? authCubit!.currentUserName!
+            : authCubit?.currentEmail;
+
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: Colors.white,
@@ -266,6 +310,18 @@ class _PharmacyDetailsView extends StatelessWidget {
                 ),
                 textAlign: TextAlign.center,
               ),
+              if (customerLabel != null && customerLabel.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text(
+                  'بحساب: $customerLabel',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.primary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+              ],
               const SizedBox(height: 16),
               ListTile(
                 leading: const Icon(
@@ -339,6 +395,12 @@ class _PharmacyDetailsView extends StatelessWidget {
                 },
                 onCheckout: () {
                   Navigator.pop(sheetContext);
+                  if (!CustomerAuthHelper.ensureAuthenticated(
+                    context,
+                    message: 'يرجى تسجيل الدخول لإتمام الطلب',
+                  )) {
+                    return;
+                  }
                   Navigator.of(context).push(
                     MaterialPageRoute(
                       builder: (_) => const CustomerCartScreen(),
@@ -348,6 +410,12 @@ class _PharmacyDetailsView extends StatelessWidget {
                 onCheckoutSelected: (selectedPharmacies, total) {
                   cartCubit.setSelectedPharmacies(selectedPharmacies);
                   Navigator.pop(sheetContext);
+                  if (!CustomerAuthHelper.ensureAuthenticated(
+                    context,
+                    message: 'يرجى تسجيل الدخول لإتمام الطلب',
+                  )) {
+                    return;
+                  }
                   Navigator.of(context).push(
                     MaterialPageRoute(
                       builder: (_) => const CustomerCartScreen(),

@@ -19,6 +19,19 @@ class CustomerOrdersCubit extends Cubit<CustomerOrdersState> {
   CustomerOrdersCubit({required this.repository})
     : super(const CustomerOrdersState());
 
+  Future<void> syncWithCustomer(String? customerId) async {
+    repository.setAuthenticatedCustomerId(customerId);
+    await _ordersSubscription?.cancel();
+    _ordersSubscription = null;
+    emit(
+      const CustomerOrdersState().copyWith(
+        clearSelectedAddress: true,
+        clearError: true,
+      ),
+    );
+    await loadInitialData();
+  }
+
   Future<void> loadInitialData() async {
     emit(state.copyWith(status: CustomerOrdersStatus.loading, clearError: true));
 
@@ -63,6 +76,7 @@ class CustomerOrdersCubit extends Cubit<CustomerOrdersState> {
     } catch (error) {
       emit(
         state.copyWith(
+          status: CustomerOrdersStatus.error,
           errorMessage: error.toString(),
         ),
       );
@@ -125,6 +139,10 @@ class CustomerOrdersCubit extends Cubit<CustomerOrdersState> {
     required CustomerCartCubit cartCubit,
     required List<CartPharmacyGroup> selectedGroups,
     double deliveryFeePerPharmacy = 15.0,
+    String paymentMethod = 'cash_on_delivery',
+    String paymentStatus = 'unpaid',
+    String? paymentTransactionId,
+    DateTime? paidAt,
   }) async {
     final addressMap = state.selectedAddressMap;
     if (selectedGroups.isEmpty) {
@@ -158,6 +176,10 @@ class CustomerOrdersCubit extends Cubit<CustomerOrdersState> {
         pharmacyGroups: selectedGroups,
         deliveryAddress: addressMap,
         deliveryFeePerPharmacy: deliveryFeePerPharmacy,
+        paymentMethod: paymentMethod,
+        paymentStatus: paymentStatus,
+        paymentTransactionId: paymentTransactionId,
+        paidAt: paidAt,
       );
 
       for (final group in selectedGroups) {
@@ -186,6 +208,20 @@ class CustomerOrdersCubit extends Cubit<CustomerOrdersState> {
   Future<bool> cancelOrder(String orderId) async {
     try {
       await repository.cancelOrder(orderId);
+      return true;
+    } catch (error) {
+      emit(
+        state.copyWith(
+          errorMessage: error.toString(),
+        ),
+      );
+      return false;
+    }
+  }
+
+  Future<bool> requestReturn(String orderId, String reason) async {
+    try {
+      await repository.requestReturn(orderId, reason);
       return true;
     } catch (error) {
       emit(

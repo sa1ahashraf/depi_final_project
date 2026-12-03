@@ -1,5 +1,6 @@
 import 'package:depi_final_project/features/authentication/authentication/data/repositories/firebase_auth_repository.dart';
 import 'package:depi_final_project/features/authentication/authentication/logic/cubit/auth_cubit.dart';
+import 'package:depi_final_project/features/authentication/authentication/logic/cubit/auth_state.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:depi_final_project/core/routing/app_router.dart';
@@ -35,30 +36,89 @@ class MosaedApp extends StatelessWidget {
           create: (context) =>
               ordersCubit ??
               (CustomerOrdersCubit(
-                repository: FirebaseCustomerOrderRepository(),
-              )..loadInitialData()),
+                repository: FirebaseCustomerOrderRepository(
+                  seedDemoData: false,
+                ),
+              )),
         ),
       ],
-      child: MaterialApp.router(
-        debugShowCheckedModeBanner: false,
+      child: _AuthSessionSyncWrapper(
+        child: MaterialApp.router(
+          debugShowCheckedModeBanner: false,
 
-        // Application Theme
-        theme: AppTheme.lightTheme,
+          // Application Theme
+          theme: AppTheme.lightTheme,
 
-        // Language
-        locale: const Locale('ar'),
-        supportedLocales: const [Locale('ar'), Locale('en')],
+          // Language
+          locale: const Locale('ar'),
+          supportedLocales: const [Locale('ar'), Locale('en')],
 
-        // Localization Delegates
-        localizationsDelegates: const [
-          GlobalMaterialLocalizations.delegate,
-          GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
-        ],
+          // Localization Delegates
+          localizationsDelegates: const [
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
 
-        // Navigation
-        routerConfig: AppRouter.router,
+          // Navigation
+          routerConfig: AppRouter.router,
+        ),
       ),
+    );
+  }
+}
+
+class _AuthSessionSyncWrapper extends StatefulWidget {
+  final Widget child;
+
+  const _AuthSessionSyncWrapper({required this.child});
+
+  @override
+  State<_AuthSessionSyncWrapper> createState() =>
+      _AuthSessionSyncWrapperState();
+}
+
+class _AuthSessionSyncWrapperState extends State<_AuthSessionSyncWrapper> {
+  String? _lastSyncedUserId;
+  bool _initialSyncStarted = false;
+  bool _hasSyncedSession = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _lastSyncedUserId ??= context.read<AuthCubit>().currentUserId;
+    if (_initialSyncStarted) return;
+    _initialSyncStarted = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final userId = context.read<AuthCubit>().currentUserId;
+      if (_hasSyncedSession) return;
+      _hasSyncedSession = true;
+      _lastSyncedUserId = userId;
+      context.read<CustomerCartCubit>().syncWithCustomer(userId);
+      context.read<CustomerOrdersCubit>().syncWithCustomer(userId);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocListener<AuthCubit, AuthState>(
+      listener: (context, state) {
+        final nextUserId = state.user?.id ?? context.read<AuthCubit>().currentUserId;
+        if (nextUserId == _lastSyncedUserId) return;
+
+        final previousUserId = _lastSyncedUserId;
+        _lastSyncedUserId = nextUserId;
+        _hasSyncedSession = true;
+
+        if (nextUserId == null ||
+            (previousUserId != null && previousUserId != nextUserId)) {
+          context.read<CustomerCartCubit>().clearCart();
+        }
+        context.read<CustomerCartCubit>().syncWithCustomer(nextUserId);
+        context.read<CustomerOrdersCubit>().syncWithCustomer(nextUserId);
+      },
+      child: widget.child,
     );
   }
 }

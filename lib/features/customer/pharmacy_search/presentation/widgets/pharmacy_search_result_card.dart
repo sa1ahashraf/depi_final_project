@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:depi_final_project/features/customer/shared/services/pharmacy_api_service.dart';
 import '../../data/models/pharmacy_search_result_model.dart';
 
 class PharmacySearchResultCard extends StatelessWidget {
@@ -90,6 +91,29 @@ class PharmacySearchResultCard extends StatelessWidget {
                                   Icons.verified,
                                   color: Color(0xFF10B981),
                                   size: 16,
+                                ),
+                              ],
+                              if (PharmacyApiService.isApiBackedPharmacy(
+                                pharmacy.id,
+                              )) ...[
+                                const SizedBox(width: 6),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 1,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFE0F2FE),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: const Text(
+                                    'API مباشر',
+                                    style: TextStyle(
+                                      fontSize: 9.5,
+                                      fontWeight: FontWeight.bold,
+                                      color: Color(0xFF0369A1),
+                                    ),
+                                  ),
                                 ),
                               ],
                             ],

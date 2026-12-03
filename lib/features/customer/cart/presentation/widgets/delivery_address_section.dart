@@ -9,6 +9,7 @@ import 'package:depi_final_project/core/widgets/inputs/app_text_fields.dart';
 class DeliveryAddressSection extends StatelessWidget {
   final List<AddressModel> savedAddresses;
   final AddressModel? selectedAddress;
+  final String? defaultPhone;
   final ValueChanged<AddressModel> onSelectAddress;
   final Future<void> Function({
     required String label,
@@ -21,6 +22,7 @@ class DeliveryAddressSection extends StatelessWidget {
     super.key,
     required this.savedAddresses,
     required this.selectedAddress,
+    this.defaultPhone,
     required this.onSelectAddress,
     required this.onAddAddress,
   });
@@ -185,7 +187,7 @@ class DeliveryAddressSection extends StatelessWidget {
     final formKey = GlobalKey<FormState>();
     final labelCtrl = TextEditingController(text: 'المنزل');
     final addressCtrl = TextEditingController();
-    final phoneCtrl = TextEditingController();
+    final phoneCtrl = TextEditingController(text: defaultPhone ?? '');
 
     showModalBottomSheet<void>(
       context: context,

@@ -1,3 +1,5 @@
+import 'package:depi_final_project/core/enums/user_role.dart';
+import 'package:depi_final_project/core/models/user_model.dart';
 import 'package:depi_final_project/features/authentication/authentication/data/auth_error_mapper.dart';
 import 'package:depi_final_project/features/authentication/authentication/data/models/auth_destination.dart';
 import 'package:depi_final_project/features/authentication/authentication/data/models/pharmacy_approval_info.dart';
@@ -7,29 +9,61 @@ import 'package:depi_final_project/features/authentication/authentication/logic/
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 class AuthCubit extends Cubit<AuthState> {
-  AuthCubit({required AuthRepository repository})
-    : _repository = repository,
-      super(const AuthState());
+  AuthCubit({required this.repository}) : super(const AuthState());
 
-  final AuthRepository _repository;
+  final AuthRepository repository;
 
-  String? get currentEmail => _repository.currentEmail;
+  String? get currentEmail => state.user?.email ?? repository.currentEmail;
+
+  String? get currentUserId => state.user?.id ?? repository.currentUserId;
+
+  String? get currentUserName =>
+      state.user?.name ?? repository.currentDisplayName;
+
+  String? get currentUserPhone => state.user?.phone;
+
+  UserRole? get currentUserRole => state.user?.role;
+
+  UserModel? get currentUser => state.user ?? repository.currentUser;
+
+  bool get isAuthenticated =>
+      currentUserId != null && currentUserId!.isNotEmpty;
 
   // ─────────── Session (used by the splash screen) ───────────
 
   Future<AuthDestination> checkSession() async {
     try {
-      return await _repository.resolveSession();
+      final destination = await repository.resolveSession();
+      if (destination == AuthDestination.unauthenticated) {
+        emit(const AuthState());
+      } else {
+        emit(
+          AuthState(
+            status: state.status,
+            destination: destination,
+            user: repository.currentUser,
+          ),
+        );
+      }
+      return destination;
     } catch (_) {
       // Any failure while restoring the session → send the user to login.
+      emit(const AuthState());
       return AuthDestination.unauthenticated;
+    }
+  }
+
+  Future<void> refreshCurrentUserProfile() async {
+    final user = await repository.fetchCurrentUserProfile();
+    if (user != null) {
+      emit(state.copyWith(user: user, destination: state.destination));
     }
   }
 
   // ─────────── Sign in / Register ───────────
 
   Future<void> signIn({required String email, required String password}) {
-    return _run(() => _repository.signIn(email: email, password: password));
+    return _run(() => repository.signIn(email: email, password: password));
   }
 
   Future<void> registerCustomer({
@@ -38,7 +72,7 @@ class AuthCubit extends Cubit<AuthState> {
     required String password,
   }) {
     return _run(
-      () => _repository.registerCustomer(
+      () => repository.registerCustomer(
         email: email,
         phone: phone,
         password: password,
@@ -47,17 +81,18 @@ class AuthCubit extends Cubit<AuthState> {
   }
 
   Future<void> registerPharmacy(RegisterPharmacyParams params) {
-    return _run(() => _repository.registerPharmacy(params));
+    return _run(() => repository.registerPharmacy(params));
   }
 
   // ─────────── Email verification ───────────
 
   Future<void> resendVerificationEmail() async {
     try {
-      await _repository.sendEmailVerification();
+      await repository.sendEmailVerification();
       emit(
-        const AuthState(
+        AuthState(
           status: AuthStatus.initial,
+          user: repository.currentUser,
           info: AuthInfo.verificationSent,
         ),
       );
@@ -65,6 +100,7 @@ class AuthCubit extends Cubit<AuthState> {
       emit(
         AuthState(
           status: AuthStatus.failure,
+          user: state.user,
           errorMessage: AuthErrorMapper.map(e),
         ),
       );
@@ -73,25 +109,30 @@ class AuthCubit extends Cubit<AuthState> {
 
   /// [silent] is used by the auto-polling timer so the UI doesn't flicker.
   Future<void> checkEmailVerified({bool silent = false}) async {
-    if (!silent) emit(const AuthState(status: AuthStatus.loading));
+    if (!silent) {
+      emit(AuthState(status: AuthStatus.loading, user: state.user));
+    }
     try {
-      final verified = await _repository.reloadAndCheckEmailVerified();
+      final verified = await repository.reloadAndCheckEmailVerified();
       if (!verified) {
         if (!silent) {
           emit(
-            const AuthState(
+            AuthState(
               status: AuthStatus.failure,
-              errorMessage: 'لم يتم توثيق البريد بعد، افتح الرابط في رسالتنا ثم حاول مرة أخرى',
+              user: state.user,
+              errorMessage:
+                  'لم يتم توثيق البريد بعد، افتح الرابط في رسالتنا ثم حاول مرة أخرى',
             ),
           );
         }
         return;
       }
-      final destination = await _repository.resolveSession();
+      final destination = await repository.resolveSession();
       emit(
         AuthState(
           status: AuthStatus.success,
           destination: destination,
+          user: repository.currentUser,
           info: AuthInfo.emailVerified,
         ),
       );
@@ -100,6 +141,7 @@ class AuthCubit extends Cubit<AuthState> {
         emit(
           AuthState(
             status: AuthStatus.failure,
+            user: state.user,
             errorMessage: AuthErrorMapper.map(e),
           ),
         );
@@ -110,12 +152,13 @@ class AuthCubit extends Cubit<AuthState> {
   // ─────────── Password reset ───────────
 
   Future<void> sendPasswordReset(String email) async {
-    emit(const AuthState(status: AuthStatus.loading));
+    emit(AuthState(status: AuthStatus.loading, user: state.user));
     try {
-      await _repository.sendPasswordResetEmail(email);
+      await repository.sendPasswordResetEmail(email);
       emit(
-        const AuthState(
+        AuthState(
           status: AuthStatus.success,
+          user: state.user,
           info: AuthInfo.passwordResetSent,
         ),
       );
@@ -123,6 +166,7 @@ class AuthCubit extends Cubit<AuthState> {
       emit(
         AuthState(
           status: AuthStatus.failure,
+          user: state.user,
           errorMessage: AuthErrorMapper.map(e),
         ),
       );
@@ -132,27 +176,34 @@ class AuthCubit extends Cubit<AuthState> {
   // ─────────── Pharmacy approval ───────────
 
   /// Re-checks the approval status and moves on once the pharmacy is approved.
-  Future<void> refreshPharmacyApproval() => _run(_repository.resolveSession);
+  Future<void> refreshPharmacyApproval() => _run(repository.resolveSession);
 
   Future<PharmacyApprovalInfo> fetchPharmacyApproval() =>
-      _repository.fetchPharmacyApproval();
+      repository.fetchPharmacyApproval();
 
   Future<void> signOut() async {
-    await _repository.signOut();
+    await repository.signOut();
     emit(const AuthState());
   }
 
   // ─────────── Internal ───────────
 
   Future<void> _run(Future<AuthDestination> Function() action) async {
-    emit(const AuthState(status: AuthStatus.loading));
+    emit(AuthState(status: AuthStatus.loading, user: state.user));
     try {
       final destination = await action();
-      emit(AuthState(status: AuthStatus.success, destination: destination));
+      emit(
+        AuthState(
+          status: AuthStatus.success,
+          destination: destination,
+          user: repository.currentUser,
+        ),
+      );
     } catch (e) {
       emit(
         AuthState(
           status: AuthStatus.failure,
+          user: state.user,
           errorMessage: AuthErrorMapper.map(e),
         ),
       );
