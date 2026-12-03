@@ -1,4 +1,7 @@
 import 'dart:async';
+
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/data/models/pharmacy_detail_model.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/data/models/pharmacy_inventory_item_model.dart';
@@ -6,6 +9,7 @@ import 'package:depi_final_project/features/customer/pharmacy_details/data/repos
 import 'package:depi_final_project/features/customer/pharmacy_details/data/repositories/pharmacy_details_repository.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/logic/cubits/pharmacy_details_cubit.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/logic/cubits/pharmacy_details_state.dart';
+import 'package:depi_final_project/features/customer/shared/services/medicine_api_service.dart';
 
 import 'package:depi_final_project/features/customer/pharmacy_details/data/repositories/sample_medicines_data.dart';
 
@@ -32,11 +36,12 @@ class MockPharmacyDetailsRepository implements PharmacyDetailsRepository {
     updatedAt: DateTime.now(),
   );
 
-  final List<PharmacyInventoryItemModel> testInventory =
-      generate120Medicines();
+  final List<PharmacyInventoryItemModel> testInventory = generate120Medicines();
 
   @override
-  Stream<PharmacyDetailModel> getPharmacyDetailsStream(String pharmacyId) async* {
+  Stream<PharmacyDetailModel> getPharmacyDetailsStream(
+    String pharmacyId,
+  ) async* {
     if (pharmacyId == 'pharmacy_al_nour') {
       yield testPharmacy;
     } else {
@@ -68,7 +73,10 @@ void main() {
 
   setUp(() {
     repository = MockPharmacyDetailsRepository();
-    cubit = PharmacyDetailsCubit(repository: repository);
+    cubit = PharmacyDetailsCubit(
+      repository: repository,
+      medicineApiService: _localMedicineApiService(),
+    );
   });
 
   tearDown(() {
@@ -90,7 +98,9 @@ void main() {
     );
     expect(searchCubit.state.searchQuery, 'Panadol');
     expect(
-      searchCubit.state.filteredItems.every((item) => item.name.contains('Panadol')),
+      searchCubit.state.filteredItems.every(
+        (item) => item.name.contains('Panadol'),
+      ),
       true,
     );
 
@@ -128,34 +138,39 @@ void main() {
     expect(cubit.state.filteredItems.length, 120);
   });
 
-  test('searching medicines filters by name, generic name, and description', () async {
-    cubit.loadPharmacyDetails('pharmacy_al_nour');
-    await pumpEventQueue();
+  test(
+    'searching medicines filters by name, generic name, and description',
+    () async {
+      cubit.loadPharmacyDetails('pharmacy_al_nour');
+      await pumpEventQueue();
 
-    // Search by English name
-    cubit.updateSearchQuery('Panadol');
-    expect(cubit.state.searchQuery, 'Panadol');
-    expect(
-      cubit.state.filteredItems.any((item) => item.name == 'Panadol Extra'),
-      true,
-    );
+      // Search by English name
+      cubit.updateSearchQuery('Panadol');
+      expect(cubit.state.searchQuery, 'Panadol');
+      expect(
+        cubit.state.filteredItems.any((item) => item.name == 'Panadol Extra'),
+        true,
+      );
 
-    // Search by Arabic generic name
-    cubit.updateSearchQuery('باراسيتامول');
-    expect(
-      cubit.state.filteredItems.any((item) => item.name == 'Panadol Extra'),
-      true,
-    );
-    expect(
-      cubit.state.filteredItems.any((item) => item.name == 'Congestal Tablets'),
-      true,
-    );
+      // Search by Arabic generic name
+      cubit.updateSearchQuery('باراسيتامول');
+      expect(
+        cubit.state.filteredItems.any((item) => item.name == 'Panadol Extra'),
+        true,
+      );
+      expect(
+        cubit.state.filteredItems.any(
+          (item) => item.name == 'Congestal Tablets',
+        ),
+        true,
+      );
 
-    // Clear search restores full inventory
-    cubit.clearSearch();
-    expect(cubit.state.searchQuery, '');
-    expect(cubit.state.filteredItems.length, 120);
-  });
+      // Clear search restores full inventory
+      cubit.clearSearch();
+      expect(cubit.state.searchQuery, '');
+      expect(cubit.state.filteredItems.length, 120);
+    },
+  );
 
   test('adding to cart updates total amount and item count', () async {
     cubit.loadPharmacyDetails('pharmacy_al_nour');
@@ -210,12 +225,19 @@ void main() {
     expect(cubit.state.cartTotal, 0.0);
   });
 
-  test('setCartPreloadedForDemo sets exact cart state from screenshot', () async {
-    cubit.loadPharmacyDetails('pharmacy_al_nour');
-    await pumpEventQueue();
+  test(
+    'setCartPreloadedForDemo sets exact cart state from screenshot',
+    () async {
+      cubit.loadPharmacyDetails('pharmacy_al_nour');
+      await pumpEventQueue();
 
-    cubit.setCartPreloadedForDemo();
-    expect(cubit.state.cartItemCount, 2);
-    expect(cubit.state.cartTotal, 76.0);
-  });
+      cubit.setCartPreloadedForDemo();
+      expect(cubit.state.cartItemCount, 2);
+      expect(cubit.state.cartTotal, 76.0);
+    },
+  );
 }
+
+MedicineApiService _localMedicineApiService() => MedicineApiService(
+  client: MockClient((_) async => http.Response('[]', 200)),
+);

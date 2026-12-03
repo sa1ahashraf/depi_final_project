@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:depi_final_project/core/theme/app_theme.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/data/models/pharmacy_inventory_item_model.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/presentation/screens/pharmacy_details_screen.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/presentation/widgets/medicine_card_widget.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/presentation/widgets/medicine_search_bar.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/presentation/widgets/missing_medicine_card.dart';
+import 'package:depi_final_project/features/customer/shared/services/medicine_api_service.dart';
+
 import 'pharmacy_details_cubit_test.dart';
 
 void main() {
@@ -39,6 +43,7 @@ void main() {
         home: PharmacyDetailsScreen(
           pharmacyId: 'pharmacy_al_nour',
           repository: mockRepo,
+          medicineApiService: _localMedicineApiService(),
           preloadCartForDemo: true,
         ),
       ),
@@ -87,10 +92,7 @@ void main() {
     expect(find.text('البرد والإنفلونزا'), findsOneWidget);
 
     // 4. Verify Live Inventory Header:
-    expect(
-      find.text('المخزون الفعلي للصيدلية (متجدد لحظياً)'),
-      findsOneWidget,
-    );
+    expect(find.text('المخزون الفعلي للصيدلية (متجدد لحظياً)'), findsOneWidget);
     expect(find.text('تحديث فوري'), findsOneWidget);
 
     // 5. Verify Medicine Cards (all 4 items):
@@ -166,100 +168,107 @@ void main() {
     expect(find.textContaining('متابعة'), findsOneWidget);
   });
 
-  testWidgets('PharmacyDetailsScreen search filters items and shows empty state', (
-    WidgetTester tester,
-  ) async {
-    final mockRepo = MockPharmacyDetailsRepository();
-    tester.view.physicalSize = const Size(390 * 2.0, 1200 * 2.0);
-    tester.view.devicePixelRatio = 2.0;
+  testWidgets(
+    'PharmacyDetailsScreen search filters items and shows empty state',
+    (WidgetTester tester) async {
+      final mockRepo = MockPharmacyDetailsRepository();
+      tester.view.physicalSize = const Size(390 * 2.0, 1200 * 2.0);
+      tester.view.devicePixelRatio = 2.0;
 
-    addTearDown(() {
-      tester.view.resetPhysicalSize();
-      tester.view.resetDevicePixelRatio();
-      mockRepo.dispose();
-    });
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+        mockRepo.dispose();
+      });
 
-    await tester.pumpWidget(
-      MaterialApp(
-        debugShowCheckedModeBanner: false,
-        theme: AppTheme.lightTheme,
-        locale: const Locale('ar'),
-        supportedLocales: const [Locale('ar'), Locale('en')],
-        localizationsDelegates: const [
-          GlobalMaterialLocalizations.delegate,
-          GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
-        ],
-        home: PharmacyDetailsScreen(
-          pharmacyId: 'pharmacy_al_nour',
-          repository: mockRepo,
-          preloadCartForDemo: false,
-        ),
-      ),
-    );
-
-    await tester.pumpAndSettle();
-
-    // Search for "Panadol"
-    final searchField = find.byType(TextField);
-    expect(searchField, findsOneWidget);
-    await tester.enterText(searchField, 'Panadol');
-    await tester.pumpAndSettle();
-
-    expect(find.text('Panadol Extra'), findsOneWidget);
-    expect(find.text('Congestal Tablets'), findsNothing);
-
-    // Search for nonexistent medicine
-    await tester.enterText(searchField, 'NonExistentMedicine123');
-    await tester.pumpAndSettle();
-
-    expect(find.textContaining('لا توجد أدوية مطابقة للبحث'), findsOneWidget);
-
-    // Clear search
-    await tester.enterText(searchField, '');
-    await tester.pumpAndSettle();
-
-    expect(find.text('Panadol Extra'), findsOneWidget);
-    expect(find.text('Congestal Tablets'), findsOneWidget);
-  });
-
-  testWidgets('MedicineCardWidget disables button and shows out-of-stock badge when quantity is 0', (
-    WidgetTester tester,
-  ) async {
-    bool tapped = false;
-    final outOfStockItem = PharmacyInventoryItemModel(
-      id: 'inv_out',
-      pharmacyId: 'pharmacy_al_nour',
-      medicineId: 'med_1',
-      name: 'Panadol Extra',
-      genericName: 'باراسيتامول',
-      description: 'مسكن',
-      category: 'مسكنات',
-      price: 45.0,
-      quantity: 0,
-      unitDescription: '24 قرص',
-      isAvailable: false,
-      publicVisible: true,
-      updatedAt: DateTime.now(),
-    );
-
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: MedicineCardWidget(
-            item: outOfStockItem,
-            onAddToCart: () => tapped = true,
+      await tester.pumpWidget(
+        MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.lightTheme,
+          locale: const Locale('ar'),
+          supportedLocales: const [Locale('ar'), Locale('en')],
+          localizationsDelegates: const [
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          home: PharmacyDetailsScreen(
+            pharmacyId: 'pharmacy_al_nour',
+            repository: mockRepo,
+            medicineApiService: _localMedicineApiService(),
+            preloadCartForDemo: false,
           ),
         ),
-      ),
-    );
+      );
 
-    // Stock badge shows 'غير متوفر'
-    expect(find.text('غير متوفر'), findsOneWidget);
+      await tester.pumpAndSettle();
 
-    // Tapping the + icon does nothing
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pumpAndSettle();
-    expect(tapped, false);
-  });
+      // Search for "Panadol"
+      final searchField = find.byType(TextField);
+      expect(searchField, findsOneWidget);
+      await tester.enterText(searchField, 'Panadol');
+      await tester.pumpAndSettle();
+
+      expect(find.text('Panadol Extra'), findsOneWidget);
+      expect(find.text('Congestal Tablets'), findsNothing);
+
+      // Search for nonexistent medicine
+      await tester.enterText(searchField, 'NonExistentMedicine123');
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('لا توجد أدوية مطابقة للبحث'), findsOneWidget);
+
+      // Clear search
+      await tester.enterText(searchField, '');
+      await tester.pumpAndSettle();
+
+      expect(find.text('Panadol Extra'), findsOneWidget);
+      expect(find.text('Congestal Tablets'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'MedicineCardWidget disables button and shows out-of-stock badge when quantity is 0',
+    (WidgetTester tester) async {
+      bool tapped = false;
+      final outOfStockItem = PharmacyInventoryItemModel(
+        id: 'inv_out',
+        pharmacyId: 'pharmacy_al_nour',
+        medicineId: 'med_1',
+        name: 'Panadol Extra',
+        genericName: 'باراسيتامول',
+        description: 'مسكن',
+        category: 'مسكنات',
+        price: 45.0,
+        quantity: 0,
+        unitDescription: '24 قرص',
+        isAvailable: false,
+        publicVisible: true,
+        updatedAt: DateTime.now(),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: MedicineCardWidget(
+              item: outOfStockItem,
+              onAddToCart: () => tapped = true,
+            ),
+          ),
+        ),
+      );
+
+      // Stock badge shows 'غير متوفر'
+      expect(find.text('غير متوفر'), findsOneWidget);
+
+      // Tapping the + icon does nothing
+      await tester.tap(find.byIcon(Icons.add));
+      await tester.pumpAndSettle();
+      expect(tapped, false);
+    },
+  );
 }
+
+MedicineApiService _localMedicineApiService() => MedicineApiService(
+  client: MockClient((_) async => http.Response('[]', 200)),
+);

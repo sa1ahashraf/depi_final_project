@@ -20,12 +20,14 @@ import 'package:depi_final_project/features/customer/pharmacy_details/presentati
 import 'package:depi_final_project/features/customer/pharmacy_details/presentation/widgets/pharmacy_header_widget.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/presentation/widgets/pharmacy_info_card.dart';
 import 'package:depi_final_project/features/customer/shared/customer_auth_helper.dart';
+import 'package:depi_final_project/features/customer/shared/services/medicine_api_service.dart';
 import 'package:depi_final_project/features/customer/shared/widgets/customer_bottom_nav_bar.dart';
 
 class PharmacyDetailsScreen extends StatelessWidget {
   final String pharmacyId;
   final PharmacyDetailModel? pharmacy;
   final PharmacyDetailsRepository? repository;
+  final MedicineApiService? medicineApiService;
   final bool preloadCartForDemo;
   final String initialSearchQuery;
 
@@ -34,6 +36,7 @@ class PharmacyDetailsScreen extends StatelessWidget {
     this.pharmacyId = 'pharmacy_al_nour',
     this.pharmacy,
     this.repository,
+    this.medicineApiService,
     this.preloadCartForDemo = false,
     this.initialSearchQuery = '',
   });
@@ -45,6 +48,7 @@ class PharmacyDetailsScreen extends StatelessWidget {
         final repo = repository ?? FirebasePharmacyDetailsRepository();
         final cubit = PharmacyDetailsCubit(
           repository: repo,
+          medicineApiService: medicineApiService,
           pharmacyId: pharmacyId,
           initialPharmacy: pharmacy,
           initialSearchQuery: initialSearchQuery,
@@ -144,9 +148,7 @@ class _PharmacyDetailsViewState extends State<_PharmacyDetailsView> {
                                 .updateSearchQuery(query);
                           },
                           onClear: () {
-                            context
-                                .read<PharmacyDetailsCubit>()
-                                .clearSearch();
+                            context.read<PharmacyDetailsCubit>().clearSearch();
                           },
                         ),
                       ),
@@ -179,11 +181,8 @@ class _PharmacyDetailsViewState extends State<_PharmacyDetailsView> {
                                 state.searchQuery.isNotEmpty
                                     ? 'لا توجد أدوية مطابقة للبحث عن "${state.searchQuery}"'
                                     : 'لا توجد أدوية متوفرة في هذا القسم حالياً',
-                                style: Theme.of(
-                                  context,
-                                ).textTheme.bodyMedium?.copyWith(
-                                  color: const Color(0xFF64748B),
-                                ),
+                                style: Theme.of(context).textTheme.bodyMedium
+                                    ?.copyWith(color: const Color(0xFF64748B)),
                               ),
                             ),
                           ),
@@ -200,8 +199,7 @@ class _PharmacyDetailsViewState extends State<_PharmacyDetailsView> {
                               onAddToCart: () {
                                 if (!CustomerAuthHelper.ensureAuthenticated(
                                   context,
-                                  message:
-                                      'يرجى تسجيل الدخول لإضافة الأدوية إلى السلة',
+                                  message: 'يرجى تسجيل الدخول لإضافة الأدوية إلى السلة',
                                 )) {
                                   return;
                                 }
@@ -232,8 +230,8 @@ class _PharmacyDetailsViewState extends State<_PharmacyDetailsView> {
                       // Missing Medicine Help Banner
                       SliverToBoxAdapter(
                         child: MissingMedicineCard(
-                          onChatPressed:
-                              () => _showChatDialog(context, pharmacy.name),
+                          onChatPressed: () =>
+                              _showChatDialog(context, pharmacy.name),
                         ),
                       ),
 
@@ -283,10 +281,9 @@ class _PharmacyDetailsViewState extends State<_PharmacyDetailsView> {
     }
 
     final authCubit = CustomerAuthHelper.maybeRead(context);
-    final customerLabel =
-        (authCubit?.currentUserName ?? '').isNotEmpty
-            ? authCubit!.currentUserName!
-            : authCubit?.currentEmail;
+    final customerLabel = (authCubit?.currentUserName ?? '').isNotEmpty
+        ? authCubit!.currentUserName!
+        : authCubit?.currentEmail;
 
     showModalBottomSheet<void>(
       context: context,
@@ -453,4 +450,3 @@ class _PharmacyDetailsViewState extends State<_PharmacyDetailsView> {
     );
   }
 }
-

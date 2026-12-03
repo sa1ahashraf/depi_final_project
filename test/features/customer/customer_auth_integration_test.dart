@@ -3,6 +3,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:depi_final_project/core/enums/medicine_form.dart';
 import 'package:depi_final_project/core/enums/user_role.dart';
 import 'package:depi_final_project/core/models/user_model.dart';
@@ -22,6 +24,7 @@ import 'package:depi_final_project/features/customer/pharmacy_details/data/model
 import 'package:depi_final_project/features/customer/pharmacy_details/data/models/pharmacy_inventory_item_model.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/presentation/screens/pharmacy_details_screen.dart';
 import 'package:depi_final_project/features/customer/pharmacy_search/presentation/screens/pharmacy_search_screen.dart';
+import 'package:depi_final_project/features/customer/shared/services/medicine_api_service.dart';
 
 import 'pharmacy_details/pharmacy_details_cubit_test.dart';
 import 'pharmacy_search/pharmacy_search_cubit_test.dart';
@@ -293,6 +296,7 @@ void main() {
           homeScreen: PharmacyDetailsScreen(
             pharmacyId: 'pharmacy_al_nour',
             repository: mockDetailsRepo,
+            medicineApiService: _localMedicineApiService(),
           ),
         ),
       );
@@ -430,3 +434,7 @@ void main() {
     },
   );
 }
+
+MedicineApiService _localMedicineApiService() => MedicineApiService(
+  client: MockClient((_) async => http.Response('[]', 200)),
+);
