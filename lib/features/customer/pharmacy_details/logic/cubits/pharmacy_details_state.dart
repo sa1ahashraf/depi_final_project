@@ -23,7 +23,7 @@ class PharmacyDetailsState extends Equatable {
     this.pharmacy,
     this.allItems = const [],
     this.filteredItems = const [],
-    this.categories = const ['جميع الأدوية (120)'],
+    this.categories = const ['جميع الأدوية'],
     this.selectedCategory = 'جميع الأدوية',
     this.searchQuery = '',
     this.cart = const {},

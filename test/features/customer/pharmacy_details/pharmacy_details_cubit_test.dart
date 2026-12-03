@@ -93,28 +93,31 @@ void main() {
     expect(cubit.state.cartItemCount, 0);
   });
 
-  test('initialSearchQuery filters items on start and allows clearing', () async {
-    final searchCubit = PharmacyDetailsCubit(
-      repository: repository,
-      medicineApiService: _localMedicineApiService(),
-      initialSearchQuery: 'Panadol',
-    );
-    searchCubit.loadPharmacyDetails('pharmacy_al_nour');
-    await pumpEventQueue();
-    expect(searchCubit.state.searchQuery, 'Panadol');
-    expect(
-      searchCubit.state.filteredItems.every(
-        (item) => item.name.contains('Panadol'),
-      ),
-      true,
-    );
+  test(
+    'initialSearchQuery filters items on start and allows clearing',
+    () async {
+      final searchCubit = PharmacyDetailsCubit(
+        repository: repository,
+        medicineApiService: _localMedicineApiService(),
+        initialSearchQuery: 'Panadol',
+      );
+      searchCubit.loadPharmacyDetails('pharmacy_al_nour');
+      await pumpEventQueue();
+      expect(searchCubit.state.searchQuery, 'Panadol');
+      expect(
+        searchCubit.state.filteredItems.every(
+          (item) => item.name.contains('Panadol'),
+        ),
+        true,
+      );
 
-    searchCubit.clearSearch();
-    expect(searchCubit.state.searchQuery, '');
-    expect(searchCubit.state.filteredItems.length > 1, true);
+      searchCubit.clearSearch();
+      expect(searchCubit.state.searchQuery, '');
+      expect(searchCubit.state.filteredItems.length > 1, true);
 
-    searchCubit.close();
-  });
+      searchCubit.close();
+    },
+  );
 
   test('loadPharmacyDetails loads pharmacy and inventory correctly', () async {
     cubit.loadPharmacyDetails('pharmacy_al_nour');
@@ -123,8 +126,12 @@ void main() {
 
     expect(cubit.state.status, PharmacyDetailsStatus.loaded);
     expect(cubit.state.pharmacy?.name, 'صيدلية النور');
-    expect(cubit.state.allItems.length, 120);
+    expect(cubit.state.allItems.length, greaterThan(120));
     expect(cubit.state.allItems.first.name, 'Panadol Extra');
+    expect(
+      cubit.state.allItems.any((item) => item.name == 'Amoxil 500 mg'),
+      true,
+    );
   });
 
   test('category selection filters items properly', () async {
@@ -140,7 +147,7 @@ void main() {
     // Select 'جميع الأدوية'
     cubit.selectCategory('جميع الأدوية (120)');
     expect(cubit.state.selectedCategory, 'جميع الأدوية');
-    expect(cubit.state.filteredItems.length, 120);
+    expect(cubit.state.filteredItems.length, cubit.state.allItems.length);
   });
 
   test(
@@ -173,7 +180,7 @@ void main() {
       // Clear search restores full inventory
       cubit.clearSearch();
       expect(cubit.state.searchQuery, '');
-      expect(cubit.state.filteredItems.length, 120);
+      expect(cubit.state.filteredItems.length, cubit.state.allItems.length);
     },
   );
 

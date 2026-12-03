@@ -153,4 +153,220 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get paymentSuccess => 'Payment confirmed';
+
+  @override
+  String get languageArabicNative => 'العربية';
+
+  @override
+  String get languageEnglishNative => 'English';
+
+  @override
+  String get pharmacySearchTitle => 'Search all pharmacies';
+
+  @override
+  String get analgesicsCategory => 'Pain and fever';
+
+  @override
+  String get coldFluCategory => 'Cold and flu';
+
+  @override
+  String get vitaminsCategory => 'Vitamins and immunity';
+
+  @override
+  String get digestiveCategory => 'Digestive health';
+
+  @override
+  String get antibioticsCategory => 'Antibiotics';
+
+  @override
+  String get dermatologyCategory => 'Skin care';
+
+  @override
+  String get heartCategory => 'Heart and blood pressure';
+
+  @override
+  String get liveNow => 'Live';
+
+  @override
+  String get back => 'Back';
+
+  @override
+  String get locationNotSet => 'Tap to set your location';
+
+  @override
+  String locationSummary(Object radius) {
+    return 'My location • $radius';
+  }
+
+  @override
+  String get locationUpdated =>
+      'Location updated; pharmacies are sorted by distance';
+
+  @override
+  String get useMyLocation => 'Use my current location';
+
+  @override
+  String get locationServicesDisabled => 'Location services are disabled';
+
+  @override
+  String get locationPermissionDenied => 'Location permission was denied';
+
+  @override
+  String locationRequestFailed(Object error) {
+    return 'Could not determine your location: $error';
+  }
+
+  @override
+  String get withinFiveKm => 'Within 5 km';
+
+  @override
+  String get allPharmacies => 'All Pharmacies';
+
+  @override
+  String get searchMedicineHint =>
+      'Search medicines (e.g. Panadol or paracetamol)...';
+
+  @override
+  String get filterResults => 'Filter results';
+
+  @override
+  String get nearest => 'Nearest to you';
+
+  @override
+  String get highestRated => 'Highest rated';
+
+  @override
+  String get fastestDelivery => 'Fastest delivery';
+
+  @override
+  String get lowestPrice => 'Lowest price';
+
+  @override
+  String availablePharmaciesCount(int count) {
+    return 'Available pharmacies ($count)';
+  }
+
+  @override
+  String medicineSearchResults(Object query) {
+    return 'Medicine results: \"$query\"';
+  }
+
+  @override
+  String get pharmacyFiltersTitle => 'Filter options';
+
+  @override
+  String get resetFilters => 'Reset';
+
+  @override
+  String get pharmacyFilters => 'Pharmacy filters';
+
+  @override
+  String get openNowOnly => 'Open now';
+
+  @override
+  String get openNowOnlyHint => 'Show pharmacies currently accepting orders';
+
+  @override
+  String get verifiedPharmaciesOnly => 'Verified pharmacies';
+
+  @override
+  String get verifiedPharmaciesHint => 'Show licensed and verified pharmacies';
+
+  @override
+  String get fastDeliveryOnly => 'Fast delivery (under 30 minutes)';
+
+  @override
+  String get fastDeliveryHint => 'Show nearby pharmacies with faster delivery';
+
+  @override
+  String get digitalPaymentOnly => 'Digital payment (InstaPay / Vodafone Cash)';
+
+  @override
+  String get digitalPaymentHint => 'Show pharmacies accepting digital payments';
+
+  @override
+  String get distanceFilter => 'Distance';
+
+  @override
+  String get medicineFilters => 'Medicine and stock filters';
+
+  @override
+  String get inStockOnly => 'In-stock medicines only';
+
+  @override
+  String get inStockOnlyHint =>
+      'Hide medicines not currently available at the pharmacy';
+
+  @override
+  String get dosageForm => 'Dosage form:';
+
+  @override
+  String get all => 'All';
+
+  @override
+  String get tablets => 'Tablets';
+
+  @override
+  String get capsules => 'Capsules';
+
+  @override
+  String get syrup => 'Syrup';
+
+  @override
+  String get powderBags => 'Powder / sachets';
+
+  @override
+  String get therapeuticCategory => 'Therapeutic category:';
+
+  @override
+  String get applyFilters => 'Apply filters';
+
+  @override
+  String noPharmaciesForMedicine(Object query) {
+    return 'No pharmacies have a matching medicine for \"$query\"';
+  }
+
+  @override
+  String get noPharmaciesMatchFilters => 'No pharmacies match these filters';
+
+  @override
+  String get adjustSearchHint =>
+      'Try another medicine or adjust the search filters';
+
+  @override
+  String get resetSearchFilters => 'Reset search and filters';
+
+  @override
+  String get distanceUnavailable => 'Distance unavailable';
+
+  @override
+  String distanceInKm(Object distance) {
+    return '$distance km';
+  }
+
+  @override
+  String startingFrom(Object price) {
+    return 'Starting from $price';
+  }
+
+  @override
+  String get viewMedicinesAndOrder => 'View medicines and order';
+
+  @override
+  String availableMedicinesCount(int count) {
+    return 'Available medicines ($count):';
+  }
+
+  @override
+  String medicineCount(int count) {
+    return '$count medicines';
+  }
+
+  @override
+  String userGreeting(Object name) {
+    return 'Hello, $name';
+  }
+
+  @override
+  String get customerAccount => 'Customer account';
 }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:depi_final_project/l10n/generated/app_localizations.dart';
 import 'package:depi_final_project/core/widgets/feedback/app_feedback.dart';
 import 'package:depi_final_project/features/customer/cart/logic/cubits/customer_cart_cubit.dart';
 import 'package:depi_final_project/features/customer/cart/logic/cubits/customer_cart_state.dart';
@@ -135,12 +136,46 @@ class _PharmacySearchViewState extends State<_PharmacySearchView> {
                 // Top Header (Title, live coverage, location, Account, Cart & Orders shortcuts)
                 SearchHeaderWidget(
                   onBack: () => Navigator.of(context).maybePop(),
-                  onChangeLocation: () {
-                    AppFeedback.showSnackBar(
-                      context,
-                      'تم تحديد موقعك الحالي: المعادي، القاهرة',
-                      type: FeedbackType.information,
-                    );
+                  locationLabel: state.userLatitude == null
+                      ? AppLocalizations.of(context)!.locationNotSet
+                      : AppLocalizations.of(context)!.locationSummary(
+                          state.filters.allPharmacies
+                              ? AppLocalizations.of(context)!.allPharmacies
+                              : AppLocalizations.of(context)!.withinFiveKm,
+                        ),
+                  onChangeLocation: () async {
+                    final l10n = AppLocalizations.of(context)!;
+                    try {
+                      await context
+                          .read<PharmacySearchCubit>()
+                          .requestCurrentLocation();
+                      if (context.mounted) {
+                        AppFeedback.showSnackBar(
+                          context,
+                          l10n.locationUpdated,
+                          type: FeedbackType.information,
+                        );
+                      }
+                    } on LocationAccessException catch (error) {
+                      if (!context.mounted) return;
+                      final message = switch (error.code) {
+                        'disabled' => l10n.locationServicesDisabled,
+                        'denied' => l10n.locationPermissionDenied,
+                        _ => l10n.locationRequestFailed(error.toString()),
+                      };
+                      AppFeedback.showSnackBar(
+                        context,
+                        message,
+                        type: FeedbackType.error,
+                      );
+                    } on Exception catch (error) {
+                      if (!context.mounted) return;
+                      AppFeedback.showSnackBar(
+                        context,
+                        l10n.locationRequestFailed(error.toString()),
+                        type: FeedbackType.error,
+                      );
+                    }
                   },
                   isAuthenticated: authCubit?.isAuthenticated ?? false,
                   userName: authCubit?.currentUserName,
@@ -262,6 +297,7 @@ class _PharmacySearchViewState extends State<_PharmacySearchView> {
   }
 
   Widget _buildFastCategories(BuildContext context, PharmacySearchState state) {
+    final l10n = AppLocalizations.of(context)!;
     return Container(
       height: 36,
       margin: const EdgeInsets.symmetric(vertical: 4),
@@ -275,7 +311,7 @@ class _PharmacySearchViewState extends State<_PharmacySearchView> {
             return Padding(
               padding: const EdgeInsets.only(left: 6.0),
               child: ChoiceChip(
-                label: Text(cat),
+                label: Text(_localizedCategory(cat, l10n)),
                 selected: isSelected,
                 onSelected: (selected) {
                   context.read<PharmacySearchCubit>().selectCategory(
@@ -311,13 +347,14 @@ class _PharmacySearchViewState extends State<_PharmacySearchView> {
     BuildContext context,
     PharmacySearchState state,
   ) {
+    final l10n = AppLocalizations.of(context)!;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(
-            'الصيدليات المتاحة (${state.results.length})',
+            l10n.availablePharmaciesCount(state.results.length),
             style: const TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.bold,
@@ -327,7 +364,7 @@ class _PharmacySearchViewState extends State<_PharmacySearchView> {
           if (state.searchQuery.isNotEmpty)
             Flexible(
               child: Text(
-                'نتائج دواء: "${state.searchQuery}"',
+                l10n.medicineSearchResults(state.searchQuery),
                 style: const TextStyle(
                   fontSize: 11,
                   color: Color(0xFF005C53),
@@ -340,6 +377,29 @@ class _PharmacySearchViewState extends State<_PharmacySearchView> {
         ],
       ),
     );
+  }
+
+  String _localizedCategory(String category, AppLocalizations l10n) {
+    switch (category) {
+      case 'الكل':
+        return l10n.all;
+      case 'مسكنات وحرارة':
+        return l10n.analgesicsCategory;
+      case 'البرد والإنفلونزا':
+        return l10n.coldFluCategory;
+      case 'فيتامينات ومناعة':
+        return l10n.vitaminsCategory;
+      case 'أدوية الجهاز الهضمي':
+        return l10n.digestiveCategory;
+      case 'مضادات حيوية':
+        return l10n.antibioticsCategory;
+      case 'العناية والجلدية':
+        return l10n.dermatologyCategory;
+      case 'أدوية الضغط والقلب':
+        return l10n.heartCategory;
+      default:
+        return category;
+    }
   }
 
   void _navigateToPharmacyDetails(

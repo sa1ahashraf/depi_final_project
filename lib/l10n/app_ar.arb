@@ -59,5 +59,115 @@
   "visitPharmacy": "عرض الصيدلية",
   "paymentPending": "جارٍ تأكيد الدفع",
   "paymentFailed": "فشل الدفع",
-  "paymentSuccess": "تم تأكيد الدفع"
+  "paymentSuccess": "تم تأكيد الدفع",
+  "languageArabicNative": "العربية",
+  "languageEnglishNative": "English",
+  "pharmacySearchTitle": "البحث في جميع الصيدليات",
+  "analgesicsCategory": "مسكنات وحرارة",
+  "coldFluCategory": "البرد والإنفلونزا",
+  "vitaminsCategory": "فيتامينات ومناعة",
+  "digestiveCategory": "أدوية الجهاز الهضمي",
+  "antibioticsCategory": "مضادات حيوية",
+  "dermatologyCategory": "العناية والجلدية",
+  "heartCategory": "أدوية الضغط والقلب",
+  "liveNow": "مباشر",
+  "back": "رجوع",
+  "locationNotSet": "اضغط لتحديد موقعك",
+  "locationSummary": "موقعي الحالي • {radius}",
+  "@locationSummary": {
+    "placeholders": {
+      "radius": {}
+    }
+  },
+  "locationUpdated": "تم تحديث موقعك وترتيب الصيدليات حسب القرب",
+  "useMyLocation": "استخدم موقعي الحالي",
+  "locationServicesDisabled": "خدمة الموقع غير مفعّلة",
+  "locationPermissionDenied": "لم يتم السماح بالوصول إلى موقعك",
+  "locationRequestFailed": "تعذر تحديد موقعك: {error}",
+  "withinFiveKm": "ضمن 5 كم",
+  "allPharmacies": "كل الصيدليات",
+  "searchMedicineHint": "ابحث عن دواء (مثل Panadol أو باراسيتامول)...",
+  "filterResults": "تصفية النتائج",
+  "nearest": "الأقرب إليك",
+  "highestRated": "الأعلى تقييماً",
+  "fastestDelivery": "الأسرع توصيلاً",
+  "lowestPrice": "الأقل سعراً",
+  "availablePharmaciesCount": "الصيدليات المتاحة ({count})",
+  "@availablePharmaciesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "medicineSearchResults": "نتائج دواء: \"{query}\"",
+  "@medicineSearchResults": {
+    "placeholders": {
+      "query": {}
+    }
+  },
+  "pharmacyFiltersTitle": "خيارات الفلترة والتصفية",
+  "resetFilters": "إعادة تعيين",
+  "pharmacyFilters": "فلاتر الصيدليات",
+  "openNowOnly": "مفتوح الآن فقط",
+  "openNowOnlyHint": "إظهار الصيدليات المتاحة للطلب الفوري حالياً",
+  "verifiedPharmaciesOnly": "صيدليات معتمدة ومرخصة",
+  "verifiedPharmaciesHint": "صيدليات موثوقة ومطابقة لمعايير وزارة الصحة",
+  "fastDeliveryOnly": "توصيل فوري (أقل من 30 دقيقة)",
+  "fastDeliveryHint": "صيدليات ذات سرعة توصيل عالية قريبة منك",
+  "digitalPaymentOnly": "دفع إلكتروني (InstaPay / فودافون كاش)",
+  "digitalPaymentHint": "صيدليات تقبل الدفع الرقمي اللحظي",
+  "distanceFilter": "نطاق المسافة",
+  "medicineFilters": "فلاتر الأدوية والمخزون",
+  "inStockOnly": "الأدوية المتوفرة بالمخزون فقط",
+  "inStockOnlyHint": "استبعاد الأدوية غير المتوفرة حالياً بالصيدلية",
+  "dosageForm": "الشكل الصيدلاني:",
+  "all": "الكل",
+  "tablets": "أقراص",
+  "capsules": "كبسولات",
+  "syrup": "شراب",
+  "powderBags": "فوار / أكياس",
+  "therapeuticCategory": "التصنيف الطبي:",
+  "applyFilters": "تطبيق الفلاتر",
+  "noPharmaciesForMedicine": "لا توجد صيدليات تتوفر بها أدوية مطابقة لـ \"{query}\"",
+  "@noPharmaciesForMedicine": {
+    "placeholders": {
+      "query": {}
+    }
+  },
+  "noPharmaciesMatchFilters": "لا توجد صيدليات مطابقة للفلاتر المحددة",
+  "adjustSearchHint": "جرب البحث باسم دواء آخر أو تعديل شروط وخيارات الفلترة",
+  "resetSearchFilters": "إعادة تعيين البحث والفلاتر",
+  "distanceUnavailable": "المسافة غير متاحة",
+  "distanceInKm": "{distance} كم",
+  "@distanceInKm": {
+    "placeholders": {
+      "distance": {}
+    }
+  },
+  "startingFrom": "يبدأ من {price}",
+  "@startingFrom": {
+    "placeholders": {
+      "price": {}
+    }
+  },
+  "viewMedicinesAndOrder": "عرض الأدوية والطلب",
+  "availableMedicinesCount": "الأدوية المتوفرة ({count}):",
+  "@availableMedicinesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "medicineCount": "{count} دواء",
+  "userGreeting": "مرحباً، {name}",
+  "customerAccount": "حساب العميل",
+  "@medicineCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

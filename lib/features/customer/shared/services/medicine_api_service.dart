@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:depi_final_project/core/enums/medicine_form.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/data/models/pharmacy_inventory_item_model.dart';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 class MedicineApiException implements Exception {
@@ -18,12 +19,18 @@ class MedicineApiService {
   static const String endpointUrl =
       'https://raw.githubusercontent.com/karem505/egyptian-drug-database/'
       '82809ebb972adf976d5301689cdab68b00346f71/data/egyptian-drugs.json';
+  static const String firebaseJsonUrlFromEnvironment = String.fromEnvironment(
+    'FIREBASE_DRUGS_JSON_URL',
+  );
 
   final http.Client _client;
+  final String? _firebaseJsonUrlOverride;
   Future<List<Map<String, dynamic>>>? _databaseRequest;
+  Future<List<Map<String, dynamic>>>? _firebaseDatabaseRequest;
 
-  MedicineApiService({http.Client? client})
-    : _client = client ?? http.Client();
+  MedicineApiService({http.Client? client, String? firebaseJsonUrl})
+    : _client = client ?? http.Client(),
+      _firebaseJsonUrlOverride = firebaseJsonUrl;
 
   Future<List<PharmacyInventoryItemModel>> searchMedicinesFromApi(
     String query, {
@@ -32,81 +39,164 @@ class MedicineApiService {
     final cleanQuery = query.trim().toLowerCase();
     if (cleanQuery.length < 2) return const [];
 
+    final catalog = await loadUnifiedCatalog(pharmacyId: pharmacyId);
+    return catalog
+        .where(
+          (item) => [
+            item.name,
+            item.genericName,
+            item.description,
+            item.category,
+          ].any((field) => field.toLowerCase().contains(cleanQuery)),
+        )
+        .take(20)
+        .toList(growable: false);
+  }
+
+  Future<List<PharmacyInventoryItemModel>> loadUnifiedCatalog({
+    String? pharmacyId,
+    Iterable<PharmacyInventoryItemModel> firestoreInventory = const [],
+  }) async {
     final database = await _loadDatabase();
-    final results = <PharmacyInventoryItemModel>[];
-    for (var index = 0; index < database.length && results.length < 20; index++) {
-      final entry = database[index];
-      final nameEn = _readText(entry, 'commercial_name_en');
-      final nameAr = _readText(entry, 'commercial_name_ar');
-      final scientificName = _readText(entry, 'scientific_name');
-      final manufacturer = _readText(entry, 'manufacturer');
-      final drugClass = _readText(entry, 'drug_class');
-      final searchFields = [
-        nameEn,
-        nameAr,
-        scientificName,
-        manufacturer,
-        drugClass,
-      ];
-      if (!searchFields.any(
-        (field) => field.toLowerCase().contains(cleanQuery),
-      )) {
-        continue;
+    final firebaseRecords = await _loadFirebaseDatabase();
+    final firebaseItems = <PharmacyInventoryItemModel>[];
+    for (var index = 0; index < firebaseRecords.length; index++) {
+      final item = _firebaseItem(firebaseRecords[index], index);
+      if (item != null &&
+          (pharmacyId == null ||
+              item.pharmacyId.isEmpty ||
+              item.pharmacyId == pharmacyId)) {
+        firebaseItems.add(item);
       }
-
-      final name = nameEn.isNotEmpty ? nameEn : nameAr;
-      if (name.isEmpty) continue;
-
-      final rawPrice = entry['price_egp'];
-      final price = rawPrice is num
-          ? rawPrice.toDouble()
-          : double.tryParse(rawPrice?.toString() ?? '');
-      if (price == null || price <= 0) continue;
-
-      final rawId = 'egyptian_drug_$index';
-      final details = [manufacturer, drugClass]
-          .where((value) => value.isNotEmpty)
-          .join(' • ');
-      results.add(
-        PharmacyInventoryItemModel(
-          id: '${pharmacyId}_$rawId',
-          pharmacyId: pharmacyId,
-          medicineId: rawId,
-          name: name,
-          genericName: scientificName.isNotEmpty ? scientificName : nameAr,
-          description: details,
-          category: drugClass.isNotEmpty ? drugClass : 'جميع الأدوية',
-          price: price,
-          priceVerified: true,
-          quantity: 0,
-          stockVerified: false,
-          unitDescription: _routeDescription(_readText(entry, 'route')),
-          form: _medicineForm(
-            _readText(entry, 'route'),
-            name,
-          ),
-          isAvailable: false,
-          publicVisible: true,
-          updatedAt: DateTime.now(),
-        ),
-      );
     }
 
-    return results;
+    final inventoryByKey = <String, PharmacyInventoryItemModel>{};
+    for (final item in [...firestoreInventory, ...firebaseItems]) {
+      if (!item.stockVerified || item.pharmacyId.isEmpty) continue;
+      final key = '${item.pharmacyId}|${_medicineIdentity(item)}';
+      inventoryByKey.putIfAbsent(key, () => item);
+    }
+
+    final inventoryItems = inventoryByKey.values.toList(growable: false);
+    final stockedIdentities = inventoryItems.map(_medicineIdentity).toSet();
+    final catalogByIdentity = <String, PharmacyInventoryItemModel>{};
+    final catalogItems = <PharmacyInventoryItemModel>[
+      ...firebaseItems.where((item) => !item.stockVerified),
+      for (var index = 0; index < database.length; index++)
+        _apiItem(database[index], index, pharmacyId),
+      ..._supplementalItems(pharmacyId),
+    ];
+
+    for (final item in catalogItems) {
+      final identity = _medicineIdentity(item);
+      if (identity.isEmpty || stockedIdentities.contains(identity)) continue;
+      catalogByIdentity.putIfAbsent(identity, () => item);
+    }
+
+    final merged = [...inventoryItems, ...catalogByIdentity.values];
+    return merged
+        .map((item) {
+          final price = _findOfficialPrice(item, database);
+          return item.copyWith(
+            price: price ?? 0,
+            priceVerified: price != null,
+            updatedAt: DateTime.now(),
+          );
+        })
+        .toList(growable: false);
   }
 
   Future<List<PharmacyInventoryItemModel>> applyOfficialPrices(
     Iterable<PharmacyInventoryItemModel> items,
   ) async {
     final database = await _loadDatabase();
-    return items.map((item) {
-      final price = _findOfficialPrice(item, database);
-      return item.copyWith(
-        price: price ?? 0,
-        priceVerified: price != null,
-        updatedAt: DateTime.now(),
+    return items
+        .map((item) {
+          final price = _findOfficialPrice(item, database);
+          return item.copyWith(
+            price: price ?? 0,
+            priceVerified: price != null,
+            updatedAt: DateTime.now(),
+          );
+        })
+        .toList(growable: false);
+  }
+
+  Future<List<Map<String, dynamic>>> _loadFirebaseDatabase() async {
+    final configuredUrl =
+        (_firebaseJsonUrlOverride ?? firebaseJsonUrlFromEnvironment).trim();
+    if (configuredUrl.isEmpty) return const [];
+
+    final request = _firebaseDatabaseRequest ??= _fetchFirebaseDatabase(
+      configuredUrl,
+    );
+    try {
+      return await request;
+    } on Exception catch (error) {
+      if (identical(_firebaseDatabaseRequest, request)) {
+        _firebaseDatabaseRequest = null;
+      }
+      debugPrint(
+        'Firebase medicine catalog unavailable; using API catalog: $error',
       );
-    }).toList(growable: false);
+      return const [];
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> _fetchFirebaseDatabase(String url) async {
+    final uri = Uri.parse(url);
+    if (uri.scheme != 'https' || !uri.path.endsWith('.json')) {
+      throw const FormatException(
+        'Firebase medicine URL must be an HTTPS Realtime Database .json URL.',
+      );
+    }
+
+    final response = await _client
+        .get(uri)
+        .timeout(const Duration(seconds: 15));
+    if (response.statusCode != 200) {
+      throw MedicineApiException(
+        'Firebase medicine request failed with status ${response.statusCode}.',
+      );
+    }
+
+    return normalizeFirebasePayload(jsonDecode(response.body));
+  }
+
+  static List<Map<String, dynamic>> normalizeFirebasePayload(dynamic payload) {
+    final records = <Map<String, dynamic>>[];
+
+    void collect(dynamic value, String key) {
+      if (value is List) {
+        for (var index = 0; index < value.length; index++) {
+          collect(value[index], '$key-$index');
+        }
+        return;
+      }
+      if (value is! Map) return;
+
+      final record = Map<String, dynamic>.from(value);
+      if (_firstText(record, const [
+        'name',
+        'medicineName',
+        'medicine_name',
+        'commercial_name_en',
+        'commercial_name_ar',
+        'productName',
+        'title',
+      ]).isNotEmpty) {
+        record.putIfAbsent('id', () => key);
+        records.add(record);
+        return;
+      }
+
+      for (final entry in value.entries) {
+        collect(entry.value, entry.key.toString());
+      }
+    }
+
+    collect(payload, 'firebase-medicine');
+    return records;
   }
 
   Future<List<Map<String, dynamic>>> _loadDatabase() async {
@@ -143,6 +233,284 @@ class MedicineApiService {
 
   static String _readText(Map<String, dynamic> entry, String key) =>
       entry[key]?.toString().trim() ?? '';
+
+  static PharmacyInventoryItemModel _apiItem(
+    Map<String, dynamic> entry,
+    int index,
+    String? pharmacyId,
+  ) {
+    final nameEn = _readText(entry, 'commercial_name_en');
+    final nameAr = _readText(entry, 'commercial_name_ar');
+    final name = nameEn.isNotEmpty ? nameEn : nameAr;
+    final scientificName = _readText(entry, 'scientific_name');
+    final manufacturer = _readText(entry, 'manufacturer');
+    final drugClass = _readText(entry, 'drug_class');
+    final route = _readText(entry, 'route');
+    final unitDescription = _firstText(entry, const [
+      'unitDescription',
+      'package_size',
+      'pack_size',
+      'packaging',
+    ]);
+    final id = 'egyptian_drug_$index';
+    return PharmacyInventoryItemModel(
+      id: '${pharmacyId ?? ''}_$id',
+      pharmacyId: pharmacyId ?? '',
+      medicineId: id,
+      name: name,
+      genericName: scientificName.isNotEmpty ? scientificName : nameAr,
+      description: [
+        manufacturer,
+        drugClass,
+      ].where((value) => value.isNotEmpty).join(' • '),
+      category: drugClass.isNotEmpty ? drugClass : 'جميع الأدوية',
+      price: 0,
+      priceVerified: false,
+      quantity: 0,
+      stockVerified: false,
+      unitDescription: unitDescription.isNotEmpty
+          ? unitDescription
+          : _routeDescription(route),
+      form: _parseForm(route) ?? _parseForm(name) ?? _medicineForm(route, name),
+      isAvailable: false,
+      publicVisible: true,
+      updatedAt: DateTime.now(),
+    );
+  }
+
+  static PharmacyInventoryItemModel? _firebaseItem(
+    Map<String, dynamic> entry,
+    int index,
+  ) {
+    final name = _firstText(entry, const [
+      'name',
+      'medicineName',
+      'medicine_name',
+      'commercial_name_en',
+      'commercial_name_ar',
+      'productName',
+      'title',
+    ]);
+    if (name.isEmpty) return null;
+
+    final pharmacyId = _firstText(entry, const ['pharmacyId', 'pharmacy_id']);
+    final quantity = _firstInt(entry, const [
+      'quantity',
+      'stock_quantity',
+      'stockQuantity',
+      'available_boxes',
+      'availableBoxes',
+    ]);
+    final reservedQuantity =
+        _firstInt(entry, const ['reservedQuantity', 'reserved_quantity']) ?? 0;
+    final stockVerified =
+        quantity != null &&
+        quantity >= 0 &&
+        reservedQuantity >= 0 &&
+        pharmacyId.isNotEmpty;
+    final formValue = _firstText(entry, const ['form', 'dosage_form']);
+    final route = _firstText(entry, const ['route', 'dosageForm']);
+    final form = _parseForm(formValue) ?? _medicineForm(route, name);
+    final rawId = _firstText(entry, const ['id', 'medicineId', 'medicine_id']);
+    final id = rawId.isEmpty ? 'firebase_medicine_$index' : rawId;
+
+    return PharmacyInventoryItemModel(
+      id: id,
+      pharmacyId: pharmacyId,
+      medicineId: _firstText(entry, const ['medicineId', 'medicine_id']).isEmpty
+          ? id
+          : _firstText(entry, const ['medicineId', 'medicine_id']),
+      name: name,
+      genericName: _firstText(entry, const [
+        'genericName',
+        'generic_name',
+        'scientific_name',
+        'activeIngredient',
+        'active_ingredient',
+      ]),
+      description: _firstText(entry, const ['description', 'details']),
+      category:
+          _firstText(entry, const [
+            'category',
+            'drugClass',
+            'drug_class',
+            'therapeutic_class',
+          ]).isEmpty
+          ? 'جميع الأدوية'
+          : _firstText(entry, const [
+              'category',
+              'drugClass',
+              'drug_class',
+              'therapeutic_class',
+            ]),
+      price: _firstDouble(entry, const ['price', 'price_egp', 'priceEgp']) ?? 0,
+      priceVerified: false,
+      quantity: quantity ?? 0,
+      reservedQuantity: reservedQuantity,
+      stockVerified: stockVerified,
+      unitDescription:
+          _firstText(entry, const [
+            'unitDescription',
+            'unit_description',
+            'packageSize',
+            'package_size',
+            'strength',
+            'pack_size',
+          ]).isEmpty
+          ? _routeDescription(route)
+          : _firstText(entry, const [
+              'unitDescription',
+              'unit_description',
+              'packageSize',
+              'package_size',
+              'strength',
+              'pack_size',
+            ]),
+      form: form,
+      iconType: _iconType(form),
+      isAvailable:
+          stockVerified &&
+          quantity > reservedQuantity &&
+          (_firstBool(entry, const ['isAvailable', 'is_available']) ?? true),
+      publicVisible:
+          _firstBool(entry, const ['publicVisible', 'public_visible']) ?? true,
+      updatedAt:
+          DateTime.tryParse(
+            _firstText(entry, const ['updatedAt', 'updated_at']),
+          ) ??
+          DateTime.now(),
+    );
+  }
+
+  List<PharmacyInventoryItemModel> _supplementalItems(String? pharmacyId) {
+    return _supplementalMedicines
+        .map((entry) {
+          final form = MedicineForm.values.firstWhere(
+            (value) => value.value == entry['form'],
+          );
+          final name = entry['name']!;
+          final id = 'supplemental_${_normalizeIdentity(name)}';
+          return PharmacyInventoryItemModel(
+            id: '${pharmacyId ?? ''}_$id',
+            pharmacyId: pharmacyId ?? '',
+            medicineId: id,
+            name: name,
+            genericName: entry['genericName']!,
+            description: entry['description']!,
+            category: entry['category']!,
+            price: 0,
+            priceVerified: false,
+            quantity: 0,
+            stockVerified: false,
+            unitDescription: entry['unitDescription']!,
+            form: form,
+            iconType: _iconType(form),
+            isAvailable: false,
+            publicVisible: true,
+            updatedAt: DateTime.now(),
+          );
+        })
+        .toList(growable: false);
+  }
+
+  static const List<Map<String, String>> _supplementalMedicines = [
+    {
+      'name': 'Amoxil 500 mg',
+      'genericName': 'Amoxicillin',
+      'category': 'مضادات حيوية',
+      'description': 'Amoxicillin antibiotic capsules',
+      'form': 'capsule',
+      'unitDescription': '12 كبسولة',
+    },
+    {
+      'name': 'Augmentin 1 g',
+      'genericName': 'Amoxicillin + Clavulanic acid',
+      'category': 'مضادات حيوية',
+      'description': 'Amoxicillin and clavulanic acid tablets',
+      'form': 'tablet',
+      'unitDescription': '14 قرص',
+    },
+    {
+      'name': 'Zithromax 500 mg',
+      'genericName': 'Azithromycin',
+      'category': 'مضادات حيوية',
+      'description': 'Azithromycin tablets',
+      'form': 'tablet',
+      'unitDescription': '3 أقراص',
+    },
+    {
+      'name': 'Euthyrox 100 mcg',
+      'genericName': 'Levothyroxine',
+      'category': 'أدوية الغدد',
+      'description': 'Levothyroxine tablets',
+      'form': 'tablet',
+      'unitDescription': '100 قرص',
+    },
+    {
+      'name': 'Concor 5 mg',
+      'genericName': 'Bisoprolol',
+      'category': 'أدوية القلب',
+      'description': 'Bisoprolol tablets',
+      'form': 'tablet',
+      'unitDescription': '30 قرص',
+    },
+    {
+      'name': 'Lipitor 20 mg',
+      'genericName': 'Atorvastatin',
+      'category': 'أدوية القلب',
+      'description': 'Atorvastatin tablets',
+      'form': 'tablet',
+      'unitDescription': '30 قرص',
+    },
+    {
+      'name': 'Nexium 40 mg',
+      'genericName': 'Esomeprazole',
+      'category': 'أدوية الجهاز الهضمي',
+      'description': 'Esomeprazole tablets',
+      'form': 'tablet',
+      'unitDescription': '14 قرص',
+    },
+    {
+      'name': 'Cataflam 50 mg',
+      'genericName': 'Diclofenac potassium',
+      'category': 'مسكنات وحرارة',
+      'description': 'Diclofenac potassium tablets',
+      'form': 'tablet',
+      'unitDescription': '20 قرص',
+    },
+    {
+      'name': 'Voltaren Emulgel',
+      'genericName': 'Diclofenac diethylamine',
+      'category': 'مسكنات وحرارة',
+      'description': 'Diclofenac topical gel',
+      'form': 'gel',
+      'unitDescription': 'أنبوبة جل',
+    },
+    {
+      'name': 'Panadol Advance',
+      'genericName': 'Paracetamol',
+      'category': 'مسكنات وحرارة',
+      'description': 'Paracetamol tablets',
+      'form': 'tablet',
+      'unitDescription': '24 قرص',
+    },
+    {
+      'name': 'Otrivin Adult 0.1%',
+      'genericName': 'Xylometazoline',
+      'category': 'البرد والإنفلونزا',
+      'description': 'Xylometazoline nasal spray',
+      'form': 'spray',
+      'unitDescription': 'بخاخ أنفي',
+    },
+    {
+      'name': 'Strepsils Honey & Lemon',
+      'genericName': 'Amylmetacresol + Dichlorobenzyl alcohol',
+      'category': 'البرد والإنفلونزا',
+      'description': 'Throat lozenges',
+      'form': 'other',
+      'unitDescription': '24 قرص استحلاب',
+    },
+  ];
 
   static double? _findOfficialPrice(
     PharmacyInventoryItemModel item,
@@ -237,20 +605,155 @@ class MedicineApiService {
         .toSet();
   }
 
-  static Set<String> _numberTokens(String value) => RegExp(
-    r'\d+(?:\.\d+)?',
-  ).allMatches(value).map((match) => match.group(0)!).toSet();
+  static Set<String> _numberTokens(String value) =>
+      RegExp(r'\d+(?:\.\d+)?')
+          .allMatches(value)
+          .map((match) => match.group(0)!)
+          .toSet();
+
+  static String _medicineIdentity(PharmacyInventoryItemModel item) {
+    final nameTokens = _nameTokens(_normalizeIdentity(item.name)).toList()
+      ..sort();
+    if (nameTokens.isEmpty) return '';
+    final numbers = _numberTokens(
+      '${item.name} ${item.unitDescription}',
+    ).toList()..sort();
+    final form = _parseForm('${item.name} ${item.unitDescription}')?.value;
+    return '${nameTokens.join(' ')}|${numbers.join(',')}|${form ?? ''}';
+  }
+
+  static String _normalizeIdentity(String value) => value
+      .toLowerCase()
+      .replaceAll(RegExp(r'[\u064B-\u065F\u0670]'), '')
+      .replaceAll(RegExp(r'\bf[.\s]*c[.\s]*tabs?\b'), ' ')
+      .replaceAll(
+        RegExp(
+          r'(?:أقراص|اقراص|قرص|كبسولات|كبسولة|حبوب|شراب|أمبولات|أمبول|بخاخ|قطرات|قطرة)',
+        ),
+        ' ',
+      )
+      .replaceAll(
+        RegExp(r'\b(?:fctabs?|fc|tablets?|tabs?|capsules?|caps?)\b'),
+        ' ',
+      )
+      .replaceAll(RegExp(r'[^a-z0-9\u0600-\u06FF]+'), ' ')
+      .trim()
+      .replaceAll(RegExp(r'\s+'), ' ');
+
+  static String _firstText(Map<String, dynamic> entry, List<String> keys) {
+    for (final key in keys) {
+      final value = entry[key];
+      if (value != null && value.toString().trim().isNotEmpty) {
+        return value.toString().trim();
+      }
+    }
+    return '';
+  }
+
+  static int? _firstInt(Map<String, dynamic> entry, List<String> keys) {
+    for (final key in keys) {
+      final value = entry[key];
+      if (value is int) return value;
+      if (value is num && value.isFinite && value == value.roundToDouble()) {
+        return value.toInt();
+      }
+      final parsed = int.tryParse(value?.toString().trim() ?? '');
+      if (parsed != null) return parsed;
+    }
+    return null;
+  }
+
+  static double? _firstDouble(Map<String, dynamic> entry, List<String> keys) {
+    for (final key in keys) {
+      final value = entry[key];
+      if (value is num && value.isFinite) return value.toDouble();
+      final parsed = double.tryParse(value?.toString().trim() ?? '');
+      if (parsed != null && parsed.isFinite) return parsed;
+    }
+    return null;
+  }
+
+  static bool? _firstBool(Map<String, dynamic> entry, List<String> keys) {
+    for (final key in keys) {
+      final value = entry[key];
+      if (value is bool) return value;
+      if (value is num) return value != 0;
+      if (value is String) {
+        switch (value.trim().toLowerCase()) {
+          case 'true':
+          case '1':
+          case 'yes':
+            return true;
+          case 'false':
+          case '0':
+          case 'no':
+            return false;
+        }
+      }
+    }
+    return null;
+  }
+
+  static MedicineForm? _parseForm(String value) {
+    final normalized = value.trim().toLowerCase();
+    for (final form in MedicineForm.values) {
+      if (form.value == normalized) return form;
+    }
+    if (normalized.contains('capsule') || normalized.contains('كبسول')) {
+      return MedicineForm.capsule;
+    }
+    if (normalized.contains('syrup') || normalized.contains('شراب')) {
+      return MedicineForm.syrup;
+    }
+    if (normalized.contains('injection') || normalized.contains('حقن')) {
+      return MedicineForm.injection;
+    }
+    if (normalized.contains('cream') || normalized.contains('كريم')) {
+      return MedicineForm.cream;
+    }
+    if (normalized.contains('ointment') || normalized.contains('مرهم')) {
+      return MedicineForm.ointment;
+    }
+    if (normalized.contains('drop') || normalized.contains('قطر')) {
+      return MedicineForm.drops;
+    }
+    if (normalized.contains('spray') || normalized.contains('بخاخ')) {
+      return MedicineForm.spray;
+    }
+    if (normalized.contains('gel') || normalized.contains('جل')) {
+      return MedicineForm.gel;
+    }
+    if (normalized.contains('powder') || normalized.contains('بودر')) {
+      return MedicineForm.powder;
+    }
+    if (normalized.contains('tablet') ||
+        normalized.contains('قرص') ||
+        normalized.contains('أقراص')) {
+      return MedicineForm.tablet;
+    }
+    return null;
+  }
+
+  static MedicineIconType _iconType(MedicineForm form) {
+    if (form == MedicineForm.capsule) return MedicineIconType.capsule;
+    if (form == MedicineForm.syrup) return MedicineIconType.syrup;
+    return MedicineIconType.tablets;
+  }
 
   static MedicineForm _medicineForm(String route, String name) {
     final normalizedRoute = route.toUpperCase();
     final normalizedName = name.toUpperCase();
+    final parsedNameForm = _parseForm(name);
+    if (parsedNameForm != null) return parsedNameForm;
     if (normalizedRoute.contains('LIQUID') ||
         normalizedName.contains('SYRUP') ||
         normalizedName.contains('SUSP.')) {
       return MedicineForm.syrup;
     }
     if (normalizedRoute.contains('INJECTION')) return MedicineForm.injection;
-    if (normalizedRoute.contains('TOPICAL')) return MedicineForm.cream;
+    if (normalizedRoute.contains('TOPICAL')) {
+      return _parseForm(name) ?? MedicineForm.cream;
+    }
     if (normalizedRoute.contains('SPRAY')) return MedicineForm.spray;
     if (normalizedName.contains('CAPS')) return MedicineForm.capsule;
     if (normalizedRoute.contains('SOLID')) return MedicineForm.tablet;

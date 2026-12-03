@@ -92,12 +92,15 @@ void main() {
     );
 
     // 3. Verify Category Filter Pills:
-    expect(find.text('جميع الأدوية (120)'), findsOneWidget);
+    expect(find.textContaining('جميع الأدوية ('), findsOneWidget);
     expect(find.text('مسكنات وحرارة'), findsOneWidget);
     expect(find.text('البرد والإنفلونزا'), findsOneWidget);
 
     // 4. Verify Live Inventory Header:
-    expect(find.text('المخزون الفعلي للصيدلية (متجدد لحظياً)'), findsOneWidget);
+    expect(
+      find.text('كتالوج الأدوية ومخزون الصيدلية (المؤكد يتجدد لحظياً)'),
+      findsOneWidget,
+    );
     expect(find.text('تحديث فوري'), findsOneWidget);
 
     // 5. Verify Medicine Cards (all 4 items):

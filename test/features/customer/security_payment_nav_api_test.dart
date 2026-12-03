@@ -185,15 +185,16 @@ void main() {
 
       final apiService = MedicineApiService(client: mockClient);
       final results = await apiService.searchMedicinesFromApi('panadol');
-      expect(results.length, 1);
-      expect(results.first.name, 'PANADOL EXTRA 24 F.C.TABS.');
-      expect(results.first.genericName, 'PARACETAMOL + CAFFEINE');
-      expect(results.first.price, 64.5);
-      expect(results.first.priceVerified, true);
-      expect(results.first.stockVerified, false);
-      expect(results.first.availableQuantity, 0);
-      expect(results.first.canPurchase, false);
-      expect(results.first.unitDescription, 'أقراص أو كبسولات');
+      final apiPanadol = results.singleWhere(
+        (item) => item.name == 'PANADOL EXTRA 24 F.C.TABS.',
+      );
+      expect(apiPanadol.genericName, 'PARACETAMOL + CAFFEINE');
+      expect(apiPanadol.price, 64.5);
+      expect(apiPanadol.priceVerified, true);
+      expect(apiPanadol.stockVerified, false);
+      expect(apiPanadol.availableQuantity, 0);
+      expect(apiPanadol.canPurchase, false);
+      expect(apiPanadol.unitDescription, 'أقراص أو كبسولات');
 
       final refreshed = await apiService.applyOfficialPrices([medicine]);
       expect(refreshed.single.price, 64.5);

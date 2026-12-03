@@ -40,3 +40,18 @@ Medicine prices are refreshed from the Egyptian drug database in the app and
 revalidated by the checkout function. That database does not provide pharmacy
 stock: checkout is intentionally rejected unless every item also has a
 matching, available document in Firestore `inventory`.
+
+## Medicine catalog configuration
+
+The app can also merge a Firebase Realtime Database `.json` catalog. Provide
+its exact HTTPS URL at build/run time; the database URL is not present in the
+checked-in Firebase app options:
+
+```powershell
+flutter run --dart-define=FIREBASE_DRUGS_JSON_URL=https://YOUR_DATABASE_URL/medicines.json
+```
+
+Use the same `--dart-define` when building for deployment. If the URL is omitted
+or the request fails, the app continues with the Egyptian drug API and its
+supplemental catalog. API prices remain authoritative, and catalog entries
+without verified Firestore inventory cannot be purchased.

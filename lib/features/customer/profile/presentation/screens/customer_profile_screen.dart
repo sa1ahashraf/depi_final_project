@@ -3,10 +3,10 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:depi_final_project/core/theme/app_colors.dart';
 import 'package:depi_final_project/core/theme/app_styles.dart';
 import 'package:depi_final_project/core/widgets/buttons/app_buttons.dart';
+import 'package:depi_final_project/core/localization/locale_switcher.dart';
 import 'package:depi_final_project/features/customer/orders/logic/cubits/customer_orders_cubit.dart';
 import 'package:depi_final_project/features/customer/shared/customer_auth_helper.dart';
 import 'package:depi_final_project/features/customer/shared/widgets/customer_bottom_nav_bar.dart';
-import 'package:depi_final_project/core/localization/app_locale_cubit.dart';
 import 'package:depi_final_project/l10n/generated/app_localizations.dart';
 
 class CustomerProfileScreen extends StatelessWidget {
@@ -109,31 +109,7 @@ class CustomerProfileScreen extends StatelessWidget {
             Row(
               children: [
                 Expanded(child: Text(l10n.language)),
-                DropdownButton<Locale>(
-                  value: context.watch<AppLocaleCubit>().state,
-                  items: [
-                    DropdownMenuItem(
-                      value: const Locale('ar'),
-                      child: Text(l10n.arabic),
-                    ),
-                    DropdownMenuItem(
-                      value: const Locale('en'),
-                      child: Text(l10n.english),
-                    ),
-                  ],
-                  onChanged: (locale) async {
-                    if (locale == null) return;
-                    try {
-                      await context.read<AppLocaleCubit>().setLocale(locale);
-                    } catch (error) {
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(error.toString())),
-                        );
-                      }
-                    }
-                  },
-                ),
+                const LocaleSwitcher(),
               ],
             ),
             const SizedBox(height: 12),

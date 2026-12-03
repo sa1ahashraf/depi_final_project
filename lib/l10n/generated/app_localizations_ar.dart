@@ -152,4 +152,220 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get paymentSuccess => 'تم تأكيد الدفع';
+
+  @override
+  String get languageArabicNative => 'العربية';
+
+  @override
+  String get languageEnglishNative => 'English';
+
+  @override
+  String get pharmacySearchTitle => 'البحث في جميع الصيدليات';
+
+  @override
+  String get analgesicsCategory => 'مسكنات وحرارة';
+
+  @override
+  String get coldFluCategory => 'البرد والإنفلونزا';
+
+  @override
+  String get vitaminsCategory => 'فيتامينات ومناعة';
+
+  @override
+  String get digestiveCategory => 'أدوية الجهاز الهضمي';
+
+  @override
+  String get antibioticsCategory => 'مضادات حيوية';
+
+  @override
+  String get dermatologyCategory => 'العناية والجلدية';
+
+  @override
+  String get heartCategory => 'أدوية الضغط والقلب';
+
+  @override
+  String get liveNow => 'مباشر';
+
+  @override
+  String get back => 'رجوع';
+
+  @override
+  String get locationNotSet => 'اضغط لتحديد موقعك';
+
+  @override
+  String locationSummary(Object radius) {
+    return 'موقعي الحالي • $radius';
+  }
+
+  @override
+  String get locationUpdated => 'تم تحديث موقعك وترتيب الصيدليات حسب القرب';
+
+  @override
+  String get useMyLocation => 'استخدم موقعي الحالي';
+
+  @override
+  String get locationServicesDisabled => 'خدمة الموقع غير مفعّلة';
+
+  @override
+  String get locationPermissionDenied => 'لم يتم السماح بالوصول إلى موقعك';
+
+  @override
+  String locationRequestFailed(Object error) {
+    return 'تعذر تحديد موقعك: $error';
+  }
+
+  @override
+  String get withinFiveKm => 'ضمن 5 كم';
+
+  @override
+  String get allPharmacies => 'كل الصيدليات';
+
+  @override
+  String get searchMedicineHint =>
+      'ابحث عن دواء (مثل Panadol أو باراسيتامول)...';
+
+  @override
+  String get filterResults => 'تصفية النتائج';
+
+  @override
+  String get nearest => 'الأقرب إليك';
+
+  @override
+  String get highestRated => 'الأعلى تقييماً';
+
+  @override
+  String get fastestDelivery => 'الأسرع توصيلاً';
+
+  @override
+  String get lowestPrice => 'الأقل سعراً';
+
+  @override
+  String availablePharmaciesCount(int count) {
+    return 'الصيدليات المتاحة ($count)';
+  }
+
+  @override
+  String medicineSearchResults(Object query) {
+    return 'نتائج دواء: \"$query\"';
+  }
+
+  @override
+  String get pharmacyFiltersTitle => 'خيارات الفلترة والتصفية';
+
+  @override
+  String get resetFilters => 'إعادة تعيين';
+
+  @override
+  String get pharmacyFilters => 'فلاتر الصيدليات';
+
+  @override
+  String get openNowOnly => 'مفتوح الآن فقط';
+
+  @override
+  String get openNowOnlyHint => 'إظهار الصيدليات المتاحة للطلب الفوري حالياً';
+
+  @override
+  String get verifiedPharmaciesOnly => 'صيدليات معتمدة ومرخصة';
+
+  @override
+  String get verifiedPharmaciesHint =>
+      'صيدليات موثوقة ومطابقة لمعايير وزارة الصحة';
+
+  @override
+  String get fastDeliveryOnly => 'توصيل فوري (أقل من 30 دقيقة)';
+
+  @override
+  String get fastDeliveryHint => 'صيدليات ذات سرعة توصيل عالية قريبة منك';
+
+  @override
+  String get digitalPaymentOnly => 'دفع إلكتروني (InstaPay / فودافون كاش)';
+
+  @override
+  String get digitalPaymentHint => 'صيدليات تقبل الدفع الرقمي اللحظي';
+
+  @override
+  String get distanceFilter => 'نطاق المسافة';
+
+  @override
+  String get medicineFilters => 'فلاتر الأدوية والمخزون';
+
+  @override
+  String get inStockOnly => 'الأدوية المتوفرة بالمخزون فقط';
+
+  @override
+  String get inStockOnlyHint => 'استبعاد الأدوية غير المتوفرة حالياً بالصيدلية';
+
+  @override
+  String get dosageForm => 'الشكل الصيدلاني:';
+
+  @override
+  String get all => 'الكل';
+
+  @override
+  String get tablets => 'أقراص';
+
+  @override
+  String get capsules => 'كبسولات';
+
+  @override
+  String get syrup => 'شراب';
+
+  @override
+  String get powderBags => 'فوار / أكياس';
+
+  @override
+  String get therapeuticCategory => 'التصنيف الطبي:';
+
+  @override
+  String get applyFilters => 'تطبيق الفلاتر';
+
+  @override
+  String noPharmaciesForMedicine(Object query) {
+    return 'لا توجد صيدليات تتوفر بها أدوية مطابقة لـ \"$query\"';
+  }
+
+  @override
+  String get noPharmaciesMatchFilters =>
+      'لا توجد صيدليات مطابقة للفلاتر المحددة';
+
+  @override
+  String get adjustSearchHint =>
+      'جرب البحث باسم دواء آخر أو تعديل شروط وخيارات الفلترة';
+
+  @override
+  String get resetSearchFilters => 'إعادة تعيين البحث والفلاتر';
+
+  @override
+  String get distanceUnavailable => 'المسافة غير متاحة';
+
+  @override
+  String distanceInKm(Object distance) {
+    return '$distance كم';
+  }
+
+  @override
+  String startingFrom(Object price) {
+    return 'يبدأ من $price';
+  }
+
+  @override
+  String get viewMedicinesAndOrder => 'عرض الأدوية والطلب';
+
+  @override
+  String availableMedicinesCount(int count) {
+    return 'الأدوية المتوفرة ($count):';
+  }
+
+  @override
+  String medicineCount(int count) {
+    return '$count دواء';
+  }
+
+  @override
+  String userGreeting(Object name) {
+    return 'مرحباً، $name';
+  }
+
+  @override
+  String get customerAccount => 'حساب العميل';
 }

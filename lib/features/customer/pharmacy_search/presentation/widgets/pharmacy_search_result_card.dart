@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:depi_final_project/core/utils/localized_currency.dart';
+import 'package:depi_final_project/l10n/generated/app_localizations.dart';
+
 import '../../data/models/pharmacy_search_result_model.dart';
 
 class PharmacySearchResultCard extends StatelessWidget {
@@ -14,6 +16,7 @@ class PharmacySearchResultCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final pharmacy = result.pharmacy;
     final medicines = result.matchedMedicines;
 
@@ -157,36 +160,48 @@ class PharmacySearchResultCard extends StatelessWidget {
                     ),
 
                     // Distance chip
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF0FDF4),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
-                          color: const Color(0xFF10B981).withValues(alpha: 0.3),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 112),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
                         ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(
-                            Icons.near_me_rounded,
-                            size: 12,
-                            color: Color(0xFF10B981),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF0FDF4),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: const Color(0xFF10B981)
+                                .withValues(alpha: 0.3),
                           ),
-                          const SizedBox(width: 4),
-                          Text(
-                            '${pharmacy.distanceKm.toStringAsFixed(1)} كم',
-                            style: const TextStyle(
-                              color: Color(0xFF047857),
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.near_me_rounded,
+                              size: 12,
+                              color: Color(0xFF10B981),
                             ),
-                          ),
-                        ],
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                pharmacy.distanceKm.isFinite
+                                    ? l10n.distanceInKm(
+                                        pharmacy.distanceKm.toStringAsFixed(1),
+                                      )
+                                    : l10n.distanceUnavailable,
+                                style: const TextStyle(
+                                  color: Color(0xFF047857),
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ],
@@ -247,7 +262,9 @@ class PharmacySearchResultCard extends StatelessWidget {
                                   const SizedBox(width: 4),
                                   Flexible(
                                     child: Text(
-                                      'الأدوية المتوفرة (${medicines.length}):',
+                                      l10n.availableMedicinesCount(
+                                        medicines.length,
+                                      ),
                                       style: const TextStyle(
                                         fontSize: 11,
                                         fontWeight: FontWeight.bold,
@@ -264,7 +281,9 @@ class PharmacySearchResultCard extends StatelessWidget {
                               Padding(
                                 padding: const EdgeInsets.only(right: 6.0),
                                 child: Text(
-                                  'يبدأ من ${context.formatEgp(result.lowestPrice!)}',
+                                  l10n.startingFrom(
+                                    context.formatEgp(result.lowestPrice!),
+                                  ),
                                   style: const TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.bold,
@@ -367,7 +386,7 @@ class PharmacySearchResultCard extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          'عرض الأدوية والطلب',
+                          l10n.viewMedicinesAndOrder,
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.bold,
@@ -378,7 +397,9 @@ class PharmacySearchResultCard extends StatelessWidget {
                         ),
                         const SizedBox(width: 4),
                         Icon(
-                          Icons.arrow_back_ios_new_rounded,
+                          Directionality.of(context) == TextDirection.rtl
+                              ? Icons.arrow_back_ios_new_rounded
+                              : Icons.arrow_forward_ios_rounded,
                           size: 12,
                           color: pharmacy.isOpen
                               ? const Color(0xFF005C53)

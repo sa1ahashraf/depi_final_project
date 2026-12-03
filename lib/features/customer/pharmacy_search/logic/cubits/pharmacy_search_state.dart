@@ -1,15 +1,11 @@
 import 'package:depi_final_project/features/customer/pharmacy_details/data/models/pharmacy_detail_model.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/data/models/pharmacy_inventory_item_model.dart';
+
 import '../../data/models/pharmacy_search_result_model.dart';
 import '../../data/models/pharmacy_sort_option.dart';
 import '../../data/models/search_filter_options.dart';
 
-enum PharmacySearchStatus {
-  initial,
-  loading,
-  loaded,
-  error,
-}
+enum PharmacySearchStatus { initial, loading, loaded, error }
 
 class PharmacySearchState {
   final PharmacySearchStatus status;
@@ -20,6 +16,8 @@ class PharmacySearchState {
   final List<PharmacyInventoryItemModel> allInventories;
   final List<PharmacySearchResultModel> results;
   final List<String> categories;
+  final double? userLatitude;
+  final double? userLongitude;
   final String? errorMessage;
 
   const PharmacySearchState({
@@ -38,6 +36,8 @@ class PharmacySearchState {
       'أدوية الجهاز الهضمي',
       'مضادات حيوية',
     ],
+    this.userLatitude,
+    this.userLongitude,
     this.errorMessage,
   });
 
@@ -50,8 +50,11 @@ class PharmacySearchState {
     List<PharmacyInventoryItemModel>? allInventories,
     List<PharmacySearchResultModel>? results,
     List<String>? categories,
+    double? userLatitude,
+    double? userLongitude,
     String? errorMessage,
     bool clearErrorMessage = false,
+    bool clearUserLocation = false,
   }) {
     return PharmacySearchState(
       status: status ?? this.status,
@@ -62,7 +65,15 @@ class PharmacySearchState {
       allInventories: allInventories ?? this.allInventories,
       results: results ?? this.results,
       categories: categories ?? this.categories,
-      errorMessage: clearErrorMessage ? null : errorMessage ?? this.errorMessage,
+      userLatitude: clearUserLocation
+          ? null
+          : userLatitude ?? this.userLatitude,
+      userLongitude: clearUserLocation
+          ? null
+          : userLongitude ?? this.userLongitude,
+      errorMessage: clearErrorMessage
+          ? null
+          : errorMessage ?? this.errorMessage,
     );
   }
 }

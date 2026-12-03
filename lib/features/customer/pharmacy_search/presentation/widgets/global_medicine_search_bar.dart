@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:depi_final_project/l10n/generated/app_localizations.dart';
 
 class GlobalMedicineSearchBar extends StatefulWidget {
   final String initialQuery;
@@ -17,7 +18,8 @@ class GlobalMedicineSearchBar extends StatefulWidget {
   });
 
   @override
-  State<GlobalMedicineSearchBar> createState() => _GlobalMedicineSearchBarState();
+  State<GlobalMedicineSearchBar> createState() =>
+      _GlobalMedicineSearchBarState();
 }
 
 class _GlobalMedicineSearchBarState extends State<GlobalMedicineSearchBar> {
@@ -46,6 +48,7 @@ class _GlobalMedicineSearchBarState extends State<GlobalMedicineSearchBar> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
       child: Row(
@@ -68,13 +71,10 @@ class _GlobalMedicineSearchBarState extends State<GlobalMedicineSearchBar> {
               child: TextField(
                 controller: _controller,
                 textAlignVertical: TextAlignVertical.center,
-                style: const TextStyle(
-                  fontSize: 14,
-                  color: Color(0xFF0F172A),
-                ),
+                style: const TextStyle(fontSize: 14, color: Color(0xFF0F172A)),
                 decoration: InputDecoration(
                   isDense: true,
-                  hintText: 'ابحث عن دواء (مثل Panadol أو باراسيتامول)...',
+                  hintText: l10n.searchMedicineHint,
                   hintStyle: const TextStyle(
                     fontSize: 13,
                     color: Color(0xFF94A3B8),
@@ -143,7 +143,7 @@ class _GlobalMedicineSearchBarState extends State<GlobalMedicineSearchBar> {
                         : const Color(0xFF475569),
                     size: 22,
                   ),
-                  tooltip: 'تصفية النتائج',
+                  tooltip: l10n.filterResults,
                 ),
               ),
               if (widget.activeFilterCount > 0)
