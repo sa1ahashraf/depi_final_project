@@ -10,6 +10,7 @@ import 'package:depi_final_project/features/customer/orders/presentation/screens
 import 'package:depi_final_project/features/customer/pharmacy_search/presentation/screens/pharmacy_search_screen.dart';
 import 'package:depi_final_project/features/customer/profile/presentation/screens/customer_profile_screen.dart';
 import 'package:depi_final_project/features/customer/shared/customer_auth_helper.dart';
+import 'package:depi_final_project/l10n/generated/app_localizations.dart';
 
 class CustomerBottomNavBar extends StatelessWidget {
   final int currentIndex;
@@ -18,6 +19,7 @@ class CustomerBottomNavBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     CustomerCartCubit? cartCubit;
     try {
       cartCubit = context.watch<CustomerCartCubit>();
@@ -45,10 +47,10 @@ class CustomerBottomNavBar extends StatelessWidget {
       selectedFontSize: 11.5,
       unselectedFontSize: 11,
       items: [
-        const BottomNavigationBarItem(
+        BottomNavigationBarItem(
           icon: Icon(Icons.local_pharmacy_outlined),
           activeIcon: Icon(Icons.local_pharmacy_rounded),
-          label: 'الصيدليات',
+          label: l10n.pharmacies,
         ),
         BottomNavigationBarItem(
           icon: Badge(
@@ -61,7 +63,7 @@ class CustomerBottomNavBar extends StatelessWidget {
             label: Text('$cartCount'),
             child: const Icon(Icons.shopping_cart_rounded),
           ),
-          label: 'السلة',
+          label: l10n.cart,
         ),
         BottomNavigationBarItem(
           icon: Badge(
@@ -74,12 +76,12 @@ class CustomerBottomNavBar extends StatelessWidget {
             label: Text('$activeOrders'),
             child: const Icon(Icons.receipt_long_rounded),
           ),
-          label: 'طلباتي',
+          label: l10n.myOrders,
         ),
-        const BottomNavigationBarItem(
+        BottomNavigationBarItem(
           icon: Icon(Icons.person_outline_rounded),
           activeIcon: Icon(Icons.person_rounded),
-          label: 'حسابي',
+          label: l10n.account,
         ),
       ],
     );

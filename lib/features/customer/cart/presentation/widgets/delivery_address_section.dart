@@ -5,6 +5,7 @@ import 'package:depi_final_project/core/theme/app_styles.dart';
 import 'package:depi_final_project/core/utils/validators.dart';
 import 'package:depi_final_project/core/widgets/buttons/primary_button.dart';
 import 'package:depi_final_project/core/widgets/inputs/app_text_fields.dart';
+import 'package:depi_final_project/l10n/generated/app_localizations.dart';
 
 class DeliveryAddressSection extends StatelessWidget {
   final List<AddressModel> savedAddresses;
@@ -29,6 +30,7 @@ class DeliveryAddressSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -54,7 +56,7 @@ class DeliveryAddressSection extends StatelessWidget {
                     const SizedBox(width: 6),
                     Flexible(
                       child: Text(
-                        'عنوان التوصيل',
+                        l10n.deliveryAddress,
                         style: AppTextStyles.labelLarge.copyWith(
                           fontWeight: FontWeight.bold,
                           fontSize: 15,
@@ -69,7 +71,7 @@ class DeliveryAddressSection extends StatelessWidget {
               TextButton.icon(
                 onPressed: () => _showAddAddressSheet(context),
                 icon: const Icon(Icons.add_location_alt_outlined, size: 18),
-                label: const Text('إضافة عنوان'),
+                label: Text(l10n.addAddress),
                 style: TextButton.styleFrom(
                   foregroundColor: AppColors.primary,
                   padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -169,8 +171,8 @@ class DeliveryAddressSection extends StatelessWidget {
                 color: AppColors.warning15,
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: const Text(
-                'لم يتم تحديد عنوان توصيل بعد. يرجى إضافة عنوان لإتمام الطلب.',
+              child: Text(
+                l10n.noDeliveryAddress,
                 style: TextStyle(
                   color: AppColors.warning,
                   fontSize: 12.5,
@@ -184,8 +186,9 @@ class DeliveryAddressSection extends StatelessWidget {
   }
 
   void _showAddAddressSheet(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final formKey = GlobalKey<FormState>();
-    final labelCtrl = TextEditingController(text: 'المنزل');
+    final labelCtrl = TextEditingController(text: l10n.home);
     final addressCtrl = TextEditingController();
     final phoneCtrl = TextEditingController(text: defaultPhone ?? '');
 
@@ -212,7 +215,7 @@ class DeliveryAddressSection extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    'إضافة عنوان توصيل جديد',
+                    l10n.addNewAddress,
                     style: AppTextStyles.headlineSmall.copyWith(
                       fontWeight: FontWeight.bold,
                     ),
@@ -220,15 +223,15 @@ class DeliveryAddressSection extends StatelessWidget {
                   const SizedBox(height: 16),
                   AppTextField(
                     controller: labelCtrl,
-                    label: 'تسمية العنوان (مثال: المنزل، العمل)',
+                    label: l10n.addressLabel,
                     prefixIcon: const Icon(Icons.bookmark_border_rounded),
                     validator: AppValidators.required,
                   ),
                   const SizedBox(height: 12),
                   AppTextField(
                     controller: addressCtrl,
-                    label: 'العنوان بالتفصيل',
-                    hint: 'الشارع، رقم العمارة، الدور، الشقة',
+                    label: l10n.addressDetails,
+                    hint: l10n.addressHint,
                     prefixIcon: const Icon(Icons.home_outlined),
                     maxLines: 2,
                     validator: AppValidators.required,
@@ -240,7 +243,7 @@ class DeliveryAddressSection extends StatelessWidget {
                   ),
                   const SizedBox(height: 20),
                   PrimaryButton(
-                    label: 'حفظ واستخدام هذا العنوان',
+                    label: l10n.saveAndUseAddress,
                     icon: const Icon(Icons.check_rounded, size: 18),
                     onPressed: () async {
                       if (!formKey.currentState!.validate()) return;

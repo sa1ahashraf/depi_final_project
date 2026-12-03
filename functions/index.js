@@ -1,8 +1,10 @@
 const crypto = require("node:crypto");
 const {initializeApp} = require("firebase-admin/app");
-const {FieldValue, getFirestore} = require("firebase-admin/firestore");
+const {FieldValue, Timestamp, getFirestore} = require("firebase-admin/firestore");
 const {defineSecret, defineString} = require("firebase-functions/params");
+const {onDocumentUpdated} = require("firebase-functions/v2/firestore");
 const {HttpsError, onCall, onRequest} = require("firebase-functions/v2/https");
+const {onSchedule} = require("firebase-functions/v2/scheduler");
 
 initializeApp();
 
@@ -169,6 +171,175 @@ function findOfficialMedicinePrice(inventory, catalog) {
   return prices.size === 1 ? [...prices][0] : null;
 }
 
+function getReservedQuantity(inventory) {
+  const reserved = Number(inventory.reservedQuantity || 0);
+  return Number.isSafeInteger(reserved) && reserved >= 0 ? reserved : null;
+}
+
+function getAvailableStock(inventory) {
+  const quantity = Number(inventory.quantity);
+  const reserved = getReservedQuantity(inventory);
+  if (!Number.isSafeInteger(quantity) || quantity < 0 || reserved === null) {
+    return null;
+  }
+  return Math.max(0, quantity - reserved);
+}
+
+async function reserveInventory(sessionRef, inventoryLines, sessionData) {
+  const refs = inventoryLines.map((line) =>
+    db.collection("inventory").doc(line.inventoryId));
+  await db.runTransaction(async (transaction) => {
+    const snapshots = await Promise.all(refs.map((ref) => transaction.get(ref)));
+    for (let index = 0; index < snapshots.length; index++) {
+      const snapshot = snapshots[index];
+      const line = inventoryLines[index];
+      const inventory = snapshot.data();
+      const available = inventory && getAvailableStock(inventory);
+      if (!snapshot.exists || available === null || available < line.quantity) {
+        throw new HttpsError(
+            "failed-precondition",
+            "لم تعد الكمية المطلوبة متاحة. حدّث السلة وحاول مرة أخرى.",
+        );
+      }
+    }
+
+    for (let index = 0; index < refs.length; index++) {
+      const inventory = snapshots[index].data();
+      const reserved = getReservedQuantity(inventory);
+      const nextReserved = reserved + inventoryLines[index].quantity;
+      transaction.update(refs[index], {
+        reservedQuantity: nextReserved,
+        isAvailable: Number(inventory.quantity) > nextReserved,
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+    }
+    transaction.create(sessionRef, {
+      ...sessionData,
+      inventoryLines,
+      reservationReleased: false,
+      expiresAt: Timestamp.fromMillis(Date.now() + 30 * 60 * 1000),
+    });
+  });
+}
+
+async function releaseInventoryReservation(sessionRef, finalStatus) {
+  await db.runTransaction(async (transaction) => {
+    const sessionSnapshot = await transaction.get(sessionRef);
+    if (!sessionSnapshot.exists) return;
+    const session = sessionSnapshot.data();
+    if (session.reservationReleased === true ||
+        !["creating", "pending"].includes(session.status)) {
+      return;
+    }
+
+    const inventoryLines = session.inventoryLines || [];
+    const refs = inventoryLines.map((line) =>
+      db.collection("inventory").doc(line.inventoryId));
+    const snapshots = await Promise.all(refs.map((ref) => transaction.get(ref)));
+    for (let index = 0; index < refs.length; index++) {
+      const inventory = snapshots[index].data();
+      const reserved = inventory && getReservedQuantity(inventory);
+      if (!snapshots[index].exists ||
+          reserved === null ||
+          reserved < inventoryLines[index].quantity) {
+        throw new Error("Inventory reservation is inconsistent.");
+      }
+    }
+    for (let index = 0; index < refs.length; index++) {
+      const inventory = snapshots[index].data();
+      const nextReserved =
+        getReservedQuantity(inventory) - inventoryLines[index].quantity;
+      transaction.update(refs[index], {
+        reservedQuantity: nextReserved,
+        isAvailable: Number(inventory.quantity) > nextReserved,
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+    }
+    transaction.update(sessionRef, {
+      status: finalStatus,
+      reservationReleased: true,
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+  });
+}
+
+async function submitLatePaymentRefund(sessionRef, transactionId) {
+  const refundRef = db.collection("refundRequests").doc(transactionId);
+  const claimed = await db.runTransaction(async (transaction) => {
+    const [sessionSnapshot, refundSnapshot] = await Promise.all([
+      transaction.get(sessionRef),
+      transaction.get(refundRef),
+    ]);
+    if (!sessionSnapshot.exists ||
+        !refundSnapshot.exists ||
+        sessionSnapshot.get("transactionId") !== transactionId) {
+      throw new Error("Late payment refund state is incomplete.");
+    }
+    if (["refund_pending", "refunded"].includes(
+        sessionSnapshot.get("status"))) {
+      return false;
+    }
+    if (sessionSnapshot.get("status") !== "refund_required" ||
+        refundSnapshot.get("status") !== "refund_required") {
+      return false;
+    }
+    transaction.update(sessionRef, {
+      status: "refund_processing",
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+    transaction.update(refundRef, {
+      status: "processing",
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+    return true;
+  });
+  if (!claimed) return true;
+
+  let success = false;
+  try {
+    const refundSnapshot = await refundRef.get();
+    const refundResponse = await fetch(
+        "https://accept.paymob.com/api/acceptance/void_refund/refund",
+        {
+          method: "POST",
+          headers: {
+            "Authorization": `Token ${paymobSecretKey.value()}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            transaction_id: transactionId,
+            amount_cents: refundSnapshot.get("amountCents"),
+          }),
+          signal: AbortSignal.timeout(15000),
+        },
+    );
+    const result = await refundResponse.json();
+    success = refundResponse.ok && result.success === true;
+  } catch (error) {
+    console.error("Late Paymob refund request failed", error.message);
+  }
+  await db.runTransaction(async (transaction) => {
+    const [session, refund] = await Promise.all([
+      transaction.get(sessionRef),
+      transaction.get(refundRef),
+    ]);
+    if (!session.exists || !refund.exists ||
+        session.get("status") !== "refund_processing" ||
+        refund.get("status") !== "processing") {
+      throw new Error("Late payment refund state changed unexpectedly.");
+    }
+    transaction.update(sessionRef, {
+      status: success ? "refund_pending" : "refund_required",
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+    transaction.update(refundRef, {
+      status: success ? "refund_pending" : "refund_required",
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+  });
+  return success;
+}
+
 async function enforceCheckoutRateLimit(uid) {
   const ref = db.collection("checkoutRateLimits").doc(uid);
   const now = Date.now();
@@ -280,7 +451,6 @@ async function buildTrustedOrders(data) {
     const inventory = snapshot.data();
     if (!inventory ||
         inventory.publicVisible === false ||
-        inventory.isAvailable === false ||
         !Number.isSafeInteger(Number(inventory.quantity)) ||
         typeof inventory.pharmacyId !== "string" ||
         !inventory.pharmacyId ||
@@ -292,6 +462,14 @@ async function buildTrustedOrders(data) {
       );
     }
     const current = resolvedInventory.get(snapshot.id);
+    const available = getAvailableStock(inventory);
+    if (available === null ||
+        available < (current?.quantity || 0) + quantities.get(requestedId)) {
+      throw new HttpsError(
+          "failed-precondition",
+          "أحد الأدوية لم يعد متاحًا بالكمية المطلوبة.",
+      );
+    }
     resolvedInventory.set(snapshot.id, {
       snapshot,
       quantity: (current?.quantity || 0) + quantities.get(requestedId),
@@ -301,8 +479,8 @@ async function buildTrustedOrders(data) {
   const medicineCatalog = await getMedicineCatalog();
   for (const {snapshot, quantity} of resolvedInventory.values()) {
     const inventory = snapshot.data();
-    if (!Number.isSafeInteger(Number(inventory.quantity)) ||
-        Number(inventory.quantity) < quantity) {
+    if (getAvailableStock(inventory) === null ||
+        getAvailableStock(inventory) < quantity) {
       throw new HttpsError(
           "failed-precondition",
           "أحد الأدوية لم يعد متاحًا بالكمية المطلوبة.",
@@ -373,44 +551,136 @@ async function buildTrustedOrders(data) {
         "تغيرت أسعار السلة. حدّث السلة وراجع الإجمالي قبل إتمام الطلب.",
     );
   }
-  return {orders, amountCents};
-}
-
-async function writeOrders(orders, customerId, paymentMethod, paymentStatus,
-    transactionId = null) {
-  const batch = db.batch();
-  const now = FieldValue.serverTimestamp();
-  const orderIds = [];
-  for (const order of orders) {
-    const ref = db.collection("orders").doc();
-    orderIds.push(ref.id);
-    batch.create(ref, {
-      ...order,
-      customerId,
-      paymentMethod,
-      paymentStatus,
-      paymentTransactionId: transactionId,
-      paidAt: paymentStatus === "paid" ? now : null,
-      createdAt: now,
-      updatedAt: now,
-    });
-  }
-  await batch.commit();
-  return orderIds;
+  const inventoryLines = [...resolvedInventory.entries()].map(
+      ([inventoryId, {snapshot, quantity}]) => ({
+        inventoryId,
+        pharmacyId: snapshot.get("pharmacyId"),
+        quantity,
+      }),
+  );
+  return {orders, amountCents, inventoryLines};
 }
 
 exports.createCashOnDeliveryOrders = onCall(async (request) => {
   const uid = requireAuthenticatedUid(request);
   await enforceCheckoutRateLimit(uid);
-  const {orders} = await buildTrustedOrders(request.data || {});
-  const orderIds = await writeOrders(
-      orders,
-      uid,
-      "cash_on_delivery",
-      "unpaid",
-  );
+  const {orders, inventoryLines} = await buildTrustedOrders(request.data || {});
+  const orderRefs = orders.map(() => db.collection("orders").doc());
+  const inventoryRefs = inventoryLines.map((line) =>
+    db.collection("inventory").doc(line.inventoryId));
+  await db.runTransaction(async (transaction) => {
+    const inventorySnapshots = await Promise.all(
+        inventoryRefs.map((ref) => transaction.get(ref)),
+    );
+    for (let index = 0; index < inventoryLines.length; index++) {
+      const inventory = inventorySnapshots[index].data();
+      if (!inventorySnapshots[index].exists ||
+          getAvailableStock(inventory) === null ||
+          getAvailableStock(inventory) < inventoryLines[index].quantity) {
+        throw new HttpsError(
+            "failed-precondition",
+            "تغير المخزون أثناء إنشاء الطلب. حدّث السلة وحاول مرة أخرى.",
+        );
+      }
+    }
+
+    for (let index = 0; index < inventoryRefs.length; index++) {
+      const inventory = inventorySnapshots[index].data();
+      const reservedQuantity =
+        getReservedQuantity(inventory) + inventoryLines[index].quantity;
+      transaction.update(inventoryRefs[index], {
+        reservedQuantity,
+        isAvailable: Number(inventory.quantity) > reservedQuantity,
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+    }
+    for (let index = 0; index < orderRefs.length; index++) {
+      const order = orders[index];
+      transaction.create(orderRefs[index], {
+        ...order,
+        customerId: uid,
+        paymentMethod: "cash_on_delivery",
+        paymentStatus: "unpaid",
+        paymentTransactionId: null,
+        inventoryLines: inventoryLines.filter(
+            (line) => line.pharmacyId === order.pharmacyId,
+        ),
+        inventoryReservationState: "reserved",
+        paidAt: null,
+        createdAt: FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+    }
+  });
+  const orderIds = orderRefs.map((ref) => ref.id);
   return {orderIds};
 });
+
+exports.updateCashOnDeliveryInventory = onDocumentUpdated(
+    "orders/{orderId}",
+    async (event) => {
+      const before = event.data?.before.data();
+      const after = event.data?.after.data();
+      if (!before || !after ||
+          before.status === after.status ||
+          after.paymentMethod !== "cash_on_delivery" ||
+          after.paymentStatus !== "unpaid" ||
+          before.inventoryReservationState !== "reserved" ||
+          !["completed", "cancelled", "rejected"].includes(after.status)) {
+        return;
+      }
+
+      const orderRef = event.data.after.ref;
+      const lines = Array.isArray(after.inventoryLines) ?
+        after.inventoryLines : [];
+      const inventoryRefs = lines.map((line) =>
+        db.collection("inventory").doc(line.inventoryId));
+      await db.runTransaction(async (transaction) => {
+        const orderSnapshot = await transaction.get(orderRef);
+        if (!orderSnapshot.exists ||
+            orderSnapshot.get("inventoryReservationState") !== "reserved" ||
+            orderSnapshot.get("paymentMethod") !== "cash_on_delivery" ||
+            orderSnapshot.get("paymentStatus") !== "unpaid") {
+          return;
+        }
+        const snapshots = await Promise.all(
+            inventoryRefs.map((ref) => transaction.get(ref)),
+        );
+        for (let index = 0; index < lines.length; index++) {
+          const inventory = snapshots[index].data();
+          if (!snapshots[index].exists ||
+              getReservedQuantity(inventory) === null ||
+              getReservedQuantity(inventory) < lines[index].quantity ||
+              (after.status === "completed" &&
+               Number(inventory.quantity) < lines[index].quantity)) {
+            throw new Error("COD inventory reservation is inconsistent.");
+          }
+        }
+        for (let index = 0; index < lines.length; index++) {
+          const inventory = snapshots[index].data();
+          const quantity = Number(inventory.quantity) -
+            (after.status === "completed" ? lines[index].quantity : 0);
+          const reservedQuantity =
+            getReservedQuantity(inventory) - lines[index].quantity;
+          transaction.update(inventoryRefs[index], {
+            quantity,
+            reservedQuantity,
+            isAvailable: quantity > reservedQuantity,
+            updatedAt: FieldValue.serverTimestamp(),
+          });
+        }
+        transaction.update(orderRef, {
+          inventoryReservationState:
+            after.status === "completed" ? "consumed" : "released",
+          ...(after.status === "completed" ? {
+            paymentStatus: "paid",
+            paidAt: FieldValue.serverTimestamp(),
+          } : {}),
+          updatedAt: FieldValue.serverTimestamp(),
+        });
+      });
+    },
+);
 
 exports.createPaymobIntention = onCall(
     {secrets: [paymobSecretKey]},
@@ -424,7 +694,8 @@ exports.createPaymobIntention = onCall(
         throw new HttpsError("invalid-argument", "وسيلة الدفع غير مدعومة.");
       }
 
-      const {orders, amountCents} = await buildTrustedOrders(data);
+      const {orders, amountCents, inventoryLines} =
+        await buildTrustedOrders(data);
       const sessionRef = db.collection("paymentSessions").doc();
       const integrationId = paymentMethod === "paymob_card" ?
         cardIntegrationId : walletIntegrationId;
@@ -446,7 +717,7 @@ exports.createPaymobIntention = onCall(
         );
       }
 
-      await sessionRef.create({
+      await reserveInventory(sessionRef, inventoryLines, {
         customerId: uid,
         paymentMethod,
         status: "creating",
@@ -525,11 +796,18 @@ exports.createPaymobIntention = onCall(
           amountCents,
         };
       } catch (error) {
-        await sessionRef.update({
-          status: "failed",
-          failureReason: "Unable to initialize the payment provider.",
-          updatedAt: FieldValue.serverTimestamp(),
-        });
+        try {
+          await releaseInventoryReservation(sessionRef, "failed");
+        } catch (releaseError) {
+          console.error(
+              "Could not release a failed Paymob reservation",
+              releaseError.message,
+          );
+          throw new HttpsError(
+              "internal",
+              "تعذر تحرير حجز المخزون تلقائيًا. تواصل مع الدعم.",
+          );
+        }
         console.error("Paymob intention initialization failed", error.message);
         throw new HttpsError(
             "unavailable",
@@ -540,7 +818,7 @@ exports.createPaymobIntention = onCall(
 );
 
 exports.paymobWebhook = onRequest(
-    {secrets: [paymobHmacSecret]},
+    {secrets: [paymobHmacSecret, paymobSecretKey]},
     async (request, response) => {
       const object = request.body?.obj;
       const signature = request.query.hmac || request.body?.hmac;
@@ -564,7 +842,7 @@ exports.paymobWebhook = onRequest(
 
       const sessionRef = db.collection("paymentSessions").doc(sessionId);
       try {
-        await db.runTransaction(async (transaction) => {
+        const webhookResult = await db.runTransaction(async (transaction) => {
           const sessionSnapshot = await transaction.get(sessionRef);
           if (!sessionSnapshot.exists) {
             throw new Error("Unknown payment session");
@@ -573,6 +851,57 @@ exports.paymobWebhook = onRequest(
           // Paymob's HMAC omits merchant_order_id; bind it to signed order.id.
           if (!isExpectedPaymobPayment(object, session)) {
             throw new Error("Paymob integration or intention order mismatch");
+          }
+          if (session.status === "failed") {
+            return;
+          }
+          if (session.status === "expired" &&
+              object.success === true &&
+              object.pending === false) {
+            if (String(object.currency).toUpperCase() !== session.currency ||
+                Number(object.amount_cents) !== session.amountCents) {
+              throw new Error("Late Paymob amount or currency mismatch");
+            }
+            const transactionId = String(object.id);
+            const refundRef = db.collection("refundRequests").doc(transactionId);
+            transaction.set(refundRef, {
+              customerId: session.customerId,
+              transactionId,
+              status: "refund_required",
+              amountCents: session.amountCents,
+              orderIds: [],
+              restoreInventory: false,
+              updatedAt: FieldValue.serverTimestamp(),
+            }, {merge: true});
+            transaction.update(sessionRef, {
+              status: "refund_required",
+              transactionId,
+              updatedAt: FieldValue.serverTimestamp(),
+            });
+            return "refund_required";
+          }
+          if (session.status === "expired") return;
+          if (session.status === "refund_required") {
+            if (String(object.id) !== session.transactionId) {
+              throw new Error("Late payment transaction mismatch");
+            }
+            if (object.is_refunded === true) {
+              const refundRef = db.collection("refundRequests")
+                  .doc(session.transactionId);
+              const refundSnapshot = await transaction.get(refundRef);
+              if (refundSnapshot.exists) {
+                transaction.update(refundRef, {
+                  status: "refunded",
+                  updatedAt: FieldValue.serverTimestamp(),
+                });
+              }
+              transaction.update(sessionRef, {
+                status: "refunded",
+                updatedAt: FieldValue.serverTimestamp(),
+              });
+              return;
+            }
+            return "refund_required";
           }
           if (session.status === "paid" ||
               session.status === "refund_processing" ||
@@ -588,7 +917,7 @@ exports.paymobWebhook = onRequest(
             if (String(object.currency).toUpperCase() !== session.currency) {
               throw new Error("Paymob refund currency mismatch");
             }
-            const orderRefs = session.orderIds.map((id) =>
+            const orderRefs = (session.orderIds || []).map((id) =>
               db.collection("orders").doc(id));
             const orderSnapshots = await Promise.all(
                 orderRefs.map((ref) => transaction.get(ref)),
@@ -596,16 +925,44 @@ exports.paymobWebhook = onRequest(
             const refundRef = db.collection("refundRequests")
                 .doc(session.transactionId);
             const refundSnapshot = await transaction.get(refundRef);
+            const shouldRestoreInventory = refundSnapshot.exists &&
+              refundSnapshot.get("restoreInventory") === true &&
+              session.inventoryRestored !== true;
+            const inventoryLines = shouldRestoreInventory ?
+              (session.inventoryLines || []) : [];
+            const inventoryRefs = inventoryLines.map((line) =>
+              db.collection("inventory").doc(line.inventoryId));
+            const inventorySnapshots = await Promise.all(
+                inventoryRefs.map((ref) => transaction.get(ref)),
+            );
             for (let index = 0; index < orderRefs.length; index++) {
               if (orderSnapshots[index].exists) {
                 transaction.update(orderRefs[index], {
                   paymentStatus: "refunded",
+                  ...(shouldRestoreInventory ? {status: "cancelled"} : {}),
                   updatedAt: FieldValue.serverTimestamp(),
                 });
               }
             }
+            for (let index = 0; index < inventoryRefs.length; index++) {
+              const inventory = inventorySnapshots[index].data();
+              if (!inventorySnapshots[index].exists ||
+                  !Number.isSafeInteger(Number(inventory.quantity)) ||
+                  Number(inventory.quantity) < 0 ||
+                  getReservedQuantity(inventory) === null) {
+                throw new Error("Inventory is invalid during refund.");
+              }
+              const quantity =
+                Number(inventory.quantity) + inventoryLines[index].quantity;
+              transaction.update(inventoryRefs[index], {
+                quantity,
+                isAvailable: quantity > getReservedQuantity(inventory),
+                updatedAt: FieldValue.serverTimestamp(),
+              });
+            }
             transaction.update(sessionRef, {
               status: "refunded",
+              ...(shouldRestoreInventory ? {inventoryRestored: true} : {}),
               updatedAt: FieldValue.serverTimestamp(),
             });
             if (refundSnapshot.exists) {
@@ -625,10 +982,43 @@ exports.paymobWebhook = onRequest(
           }
 
           if (object.success === true && object.pending === false) {
+            if (session.reservationReleased === true) {
+              throw new Error("Payment session inventory was already released.");
+            }
             const transactionId = String(object.id);
+            const inventoryLines = session.inventoryLines || [];
+            const inventoryRefs = inventoryLines.map((line) =>
+              db.collection("inventory").doc(line.inventoryId));
+            const inventorySnapshots = await Promise.all(
+                inventoryRefs.map((ref) => transaction.get(ref)),
+            );
+            for (let index = 0; index < inventoryRefs.length; index++) {
+              const inventory = inventorySnapshots[index].data();
+              const line = inventoryLines[index];
+              if (!inventorySnapshots[index].exists ||
+                  !Number.isSafeInteger(Number(inventory.quantity)) ||
+                  Number(inventory.quantity) < line.quantity ||
+                  getReservedQuantity(inventory) === null ||
+                  getReservedQuantity(inventory) < line.quantity) {
+                throw new Error("Reserved stock is no longer consistent.");
+              }
+            }
             const orderRefs = session.orders.map(() =>
               db.collection("orders").doc());
             const orderIds = orderRefs.map((ref) => ref.id);
+            for (let index = 0; index < inventoryRefs.length; index++) {
+              const inventory = inventorySnapshots[index].data();
+              const line = inventoryLines[index];
+              const quantity = Number(inventory.quantity) - line.quantity;
+              const reservedQuantity =
+                getReservedQuantity(inventory) - line.quantity;
+              transaction.update(inventoryRefs[index], {
+                quantity,
+                reservedQuantity,
+                isAvailable: quantity > reservedQuantity,
+                updatedAt: FieldValue.serverTimestamp(),
+              });
+            }
             for (let index = 0; index < orderRefs.length; index++) {
               const order = session.orders[index];
               transaction.create(orderRefs[index], {
@@ -647,16 +1037,54 @@ exports.paymobWebhook = onRequest(
               status: "paid",
               transactionId,
               orderIds,
+              reservationReleased: true,
               paidAt: FieldValue.serverTimestamp(),
               updatedAt: FieldValue.serverTimestamp(),
             });
           } else if (object.success === false && object.pending === false) {
+            if (session.reservationReleased === true) return;
+            const inventoryLines = session.inventoryLines || [];
+            const inventoryRefs = inventoryLines.map((line) =>
+              db.collection("inventory").doc(line.inventoryId));
+            const inventorySnapshots = await Promise.all(
+                inventoryRefs.map((ref) => transaction.get(ref)),
+            );
+            for (let index = 0; index < inventoryRefs.length; index++) {
+              const inventory = inventorySnapshots[index].data();
+              const line = inventoryLines[index];
+              if (!inventorySnapshots[index].exists ||
+                  getReservedQuantity(inventory) === null ||
+                  getReservedQuantity(inventory) < line.quantity) {
+                throw new Error("Reserved stock is no longer consistent.");
+              }
+            }
+            for (let index = 0; index < inventoryRefs.length; index++) {
+              const inventory = inventorySnapshots[index].data();
+              const nextReserved =
+                getReservedQuantity(inventory) - inventoryLines[index].quantity;
+              transaction.update(inventoryRefs[index], {
+                reservedQuantity: nextReserved,
+                isAvailable: Number(inventory.quantity) > nextReserved,
+                updatedAt: FieldValue.serverTimestamp(),
+              });
+            }
             transaction.update(sessionRef, {
               status: "failed",
+              reservationReleased: true,
               updatedAt: FieldValue.serverTimestamp(),
             });
           }
         });
+        if (webhookResult === "refund_required") {
+          const refunded = await submitLatePaymentRefund(
+              sessionRef,
+              String(object.id),
+          );
+          if (!refunded) {
+            response.status(503).send("Late payment is awaiting refund");
+            return;
+          }
+        }
         response.status(200).send("OK");
       } catch (error) {
         console.error("Paymob webhook rejected", error.message);
@@ -670,6 +1098,8 @@ exports.refundPaymobTransaction = onCall(
     async (request) => {
       const uid = requireAuthenticatedUid(request);
       const transactionId = String(request.data?.transactionId || "").trim();
+      const requestedInventoryRestore =
+        request.data?.restoreInventory === true;
       if (!/^\d+$/.test(transactionId)) {
         throw new HttpsError("invalid-argument", "رقم المعاملة غير صالح.");
       }
@@ -692,6 +1122,13 @@ exports.refundPaymobTransaction = onCall(
         throw new HttpsError(
           "failed-precondition",
           "تعذر التحقق من جلسة الدفع المرتبطة بالمعاملة.",
+        );
+      }
+      if (candidates.docs.length !== ownedPaidOrders.length ||
+          (ownedPaidOrders.length > 1 && !requestedInventoryRestore)) {
+        throw new HttpsError(
+            "failed-precondition",
+            "لا يدعم النظام الاسترداد الجزئي لطلب دفع متعدد الصيدليات.",
         );
       }
       const amountCents = ownedPaidOrders.reduce(
@@ -728,6 +1165,14 @@ exports.refundPaymobTransaction = onCall(
                 "تغيرت حالة الدفع. حدّث الطلب وحاول مرة أخرى.",
         );
         }
+        const restoreInventory = requestedInventoryRestore &&
+          ownedPaidOrders.every((doc) => doc.get("status") === "pending");
+        if (requestedInventoryRestore && !restoreInventory) {
+          throw new HttpsError(
+              "failed-precondition",
+              "لا يمكن إلغاء الطلب بعد أن بدأت الصيدلية في تجهيزه.",
+          );
+        }
         for (const doc of ownedPaidOrders) {
         transaction.update(doc.ref, {
           paymentStatus: "refund_processing",
@@ -741,6 +1186,7 @@ exports.refundPaymobTransaction = onCall(
         transaction.set(refundRef, {
         customerId: uid,
         transactionId,
+        restoreInventory,
         status: "processing",
         amountCents,
         orderIds: ownedPaidOrders.map((doc) => doc.id),
@@ -864,6 +1310,29 @@ exports.refundPaymobTransaction = onCall(
     },
 );
 
+exports.releaseExpiredPaymentReservations = onSchedule(
+    "every 5 minutes",
+    async () => {
+      const expiredSessions = await db.collection("paymentSessions")
+          .where("expiresAt", "<=", Timestamp.now())
+          .limit(100)
+          .get();
+      for (const doc of expiredSessions.docs) {
+        if (!["creating", "pending"].includes(doc.get("status"))) continue;
+        try {
+          await releaseInventoryReservation(doc.ref, "expired");
+        } catch (error) {
+          console.error(
+              "Could not release an expired inventory reservation",
+              doc.id,
+              error.message,
+          );
+        }
+      }
+    },
+);
+
+module.exports.getAvailableStock = getAvailableStock;
 module.exports.isValidPaymobHmac = isValidPaymobHmac;
 module.exports.isExpectedPaymobPayment = isExpectedPaymobPayment;
 module.exports.findOfficialMedicinePrice = findOfficialMedicinePrice;

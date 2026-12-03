@@ -167,10 +167,14 @@ class PaymobService {
 
   Future<PaymobRefundResult> refundTransaction({
     required String transactionId,
+    bool restoreInventory = false,
   }) async {
     final result = await _functions
         .httpsCallable('refundPaymobTransaction')
-        .call<Map<String, dynamic>>({'transactionId': transactionId});
+        .call<Map<String, dynamic>>({
+          'transactionId': transactionId,
+          'restoreInventory': restoreInventory,
+        });
     return PaymobRefundResult(
       success: result.data['success'] == true,
       message: result.data['message'] as String? ?? 'تم إرسال طلب الاسترداد.',

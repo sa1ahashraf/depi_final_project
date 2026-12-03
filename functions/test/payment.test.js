@@ -3,6 +3,7 @@ const crypto = require("node:crypto");
 const test = require("node:test");
 const {
   findOfficialMedicinePrice,
+  getAvailableStock,
   isExpectedPaymobPayment,
   isValidPaymobHmac,
 } = require("../index");
@@ -131,4 +132,12 @@ test("validates the Paymob transaction HMAC and rejects modified payloads", () =
       ),
       false,
   );
+});
+
+test("available inventory excludes active payment reservations", () => {
+  assert.equal(getAvailableStock({quantity: 8, reservedQuantity: 3}), 5);
+  assert.equal(getAvailableStock({quantity: 3, reservedQuantity: 3}), 0);
+  assert.equal(getAvailableStock({quantity: 3}), 3);
+  assert.equal(getAvailableStock({quantity: -1}), null);
+  assert.equal(getAvailableStock({quantity: 3, reservedQuantity: -1}), null);
 });

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -25,6 +27,8 @@ import 'package:depi_final_project/features/customer/pharmacy_details/data/model
 import 'package:depi_final_project/features/customer/pharmacy_details/presentation/screens/pharmacy_details_screen.dart';
 import 'package:depi_final_project/features/customer/pharmacy_search/presentation/screens/pharmacy_search_screen.dart';
 import 'package:depi_final_project/features/customer/shared/services/medicine_api_service.dart';
+import 'package:depi_final_project/features/customer/pharmacy_details/data/repositories/sample_medicines_data.dart';
+import 'package:depi_final_project/l10n/generated/app_localizations.dart';
 
 import 'pharmacy_details/pharmacy_details_cubit_test.dart';
 import 'pharmacy_search/pharmacy_search_cubit_test.dart';
@@ -188,6 +192,7 @@ void main() {
         locale: const Locale('ar'),
         supportedLocales: const [Locale('ar'), Locale('en')],
         localizationsDelegates: const [
+          AppLocalizations.delegate,
           GlobalMaterialLocalizations.delegate,
           GlobalWidgetsLocalizations.delegate,
           GlobalCupertinoLocalizations.delegate,
@@ -236,6 +241,7 @@ void main() {
           homeScreen: PharmacySearchScreen(
             repository: mockSearchRepo,
             pharmacyDetailsRepository: mockDetailsRepo,
+            medicineApiService: _localMedicineApiService(),
           ),
         ),
       );
@@ -435,6 +441,18 @@ void main() {
   );
 }
 
-MedicineApiService _localMedicineApiService() => MedicineApiService(
-  client: MockClient((_) async => http.Response('[]', 200)),
-);
+MedicineApiService _localMedicineApiService() {
+  final catalog = generate120Medicines()
+      .map(
+        (item) => {
+          'commercial_name_en': '${item.name} ${item.unitDescription}',
+          'price_egp': item.price,
+        },
+      )
+      .toList();
+  return MedicineApiService(
+    client: MockClient(
+      (_) async => http.Response.bytes(utf8.encode(jsonEncode(catalog)), 200),
+    ),
+  );
+}

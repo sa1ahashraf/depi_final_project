@@ -42,7 +42,7 @@ void main() {
 
   setUp(() {
     repository = MockPharmacySearchRepository();
-    cubit = PharmacySearchCubit(repository: repository);
+    cubit = PharmacySearchCubit(repository: repository, useDemoData: true);
   });
 
   tearDown(() {

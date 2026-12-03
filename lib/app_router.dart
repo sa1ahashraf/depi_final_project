@@ -8,19 +8,24 @@ import 'package:depi_final_project/core/theme/app_theme.dart';
 import 'package:depi_final_project/features/customer/cart/logic/cubits/customer_cart_cubit.dart';
 import 'package:depi_final_project/features/customer/orders/data/repositories/firebase_customer_order_repository.dart';
 import 'package:depi_final_project/features/customer/orders/logic/cubits/customer_orders_cubit.dart';
+import 'package:depi_final_project/core/localization/app_locale_cubit.dart';
+import 'package:depi_final_project/l10n/generated/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class MosaedApp extends StatelessWidget {
   final CustomerCartCubit? cartCubit;
   final CustomerOrdersCubit? ordersCubit;
   final AuthCubit? authCubit;
+  final SharedPreferences? localePreferences;
 
   const MosaedApp({
     super.key,
     this.cartCubit,
     this.ordersCubit,
     this.authCubit,
+    this.localePreferences,
   });
 
   @override
@@ -41,20 +46,25 @@ class MosaedApp extends StatelessWidget {
                 ),
               )),
         ),
+        BlocProvider(
+          create: (_) => AppLocaleCubit(preferences: localePreferences),
+        ),
       ],
       child: _AuthSessionSyncWrapper(
-        child: MaterialApp.router(
+        child: BlocBuilder<AppLocaleCubit, Locale>(
+          builder: (context, locale) => MaterialApp.router(
           debugShowCheckedModeBanner: false,
 
           // Application Theme
           theme: AppTheme.lightTheme,
 
           // Language
-          locale: const Locale('ar'),
-          supportedLocales: const [Locale('ar'), Locale('en')],
+          locale: locale,
+          supportedLocales: AppLocalizations.supportedLocales,
 
           // Localization Delegates
           localizationsDelegates: const [
+            AppLocalizations.delegate,
             GlobalMaterialLocalizations.delegate,
             GlobalWidgetsLocalizations.delegate,
             GlobalCupertinoLocalizations.delegate,
@@ -62,6 +72,7 @@ class MosaedApp extends StatelessWidget {
 
           // Navigation
           routerConfig: AppRouter.router,
+          ),
         ),
       ),
     );

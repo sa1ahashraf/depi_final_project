@@ -1,0 +1,63 @@
+{
+  "@@locale": "en",
+  "language": "Language",
+  "arabic": "Arabic",
+  "english": "English",
+  "currency": "EGP",
+  "account": "My account",
+  "guestCustomer": "Guest customer",
+  "unregisteredUser": "Not signed in",
+  "orders": "Orders",
+  "savedAddresses": "Saved addresses",
+  "signIn": "Sign in",
+  "signOut": "Sign out",
+  "pharmacies": "Pharmacies",
+  "cart": "Cart",
+  "myOrders": "My orders",
+  "cartTitle": "Shopping cart and checkout",
+  "paymentMethod": "Payment method",
+  "cashOnDelivery": "Cash on delivery",
+  "cardPaymob": "Bank card (Paymob)",
+  "walletPaymob": "Mobile wallet (Paymob / Vodafone Cash)",
+  "invoiceSummary": "Order summary",
+  "medicineSubtotal": "Selected medicines",
+  "deliveryFee": "Delivery fee",
+  "finalTotal": "Final total",
+  "multiPharmacyNotice": "A separate order will be created for each pharmacy.",
+  "deliveryAddress": "Delivery address",
+  "addAddress": "Add address",
+  "addNewAddress": "Add a delivery address",
+  "home": "Home",
+  "addressLabel": "Address label (e.g. home, work)",
+  "addressDetails": "Address details",
+  "addressHint": "Street, building, floor, apartment",
+  "saveAndUseAddress": "Save and use this address",
+  "noDeliveryAddress": "No delivery address selected. Add an address to continue.",
+  "priceUnavailable": "Price unavailable",
+  "stockUnknown": "Stock availability unknown",
+  "outOfStock": "Out of stock",
+  "availableBoxes": "{count} boxes available",
+  "@availableBoxes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "selectedItemUnavailable": "A selected item has an unverified price or stock. Remove it or refresh the cart before checkout.",
+  "checkoutTotal": "Place order ({amount} EGP)",
+  "@checkoutTotal": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "orderHistoryTitle": "My orders and history",
+  "emptyOrders": "No orders yet",
+  "searchPharmacies": "Search pharmacies",
+  "visitPharmacy": "View pharmacy",
+  "paymentPending": "Payment is being confirmed",
+  "paymentFailed": "Payment failed",
+  "paymentSuccess": "Payment confirmed"
+}

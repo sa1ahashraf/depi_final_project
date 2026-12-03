@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:depi_final_project/core/enums/medicine_form.dart';
 import 'package:depi_final_project/core/models/address_model.dart';
 import 'package:depi_final_project/core/models/order_model.dart';
 import 'package:depi_final_project/features/customer/cart/data/models/cart_pharmacy_group.dart';
@@ -8,16 +7,23 @@ import 'package:depi_final_project/features/customer/cart/logic/cubits/customer_
 import 'package:depi_final_project/features/customer/orders/data/repositories/customer_order_repository.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/data/models/pharmacy_detail_model.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/data/models/pharmacy_inventory_item_model.dart';
-import 'package:depi_final_project/features/customer/pharmacy_details/data/repositories/firebase_pharmacy_details_repository.dart';
 import 'package:depi_final_project/features/customer/pharmacy_search/data/repositories/firebase_pharmacy_search_repository.dart';
+import 'package:depi_final_project/features/customer/pharmacy_search/data/repositories/pharmacy_search_repository.dart';
+import 'package:depi_final_project/features/customer/shared/services/medicine_api_service.dart';
 import 'customer_orders_state.dart';
 
 class CustomerOrdersCubit extends Cubit<CustomerOrdersState> {
   final CustomerOrderRepository repository;
+  final PharmacySearchRepository? pharmacySearchRepository;
+  final MedicineApiService medicineApiService;
   StreamSubscription<List<OrderModel>>? _ordersSubscription;
 
-  CustomerOrdersCubit({required this.repository})
-    : super(const CustomerOrdersState());
+  CustomerOrdersCubit({
+    required this.repository,
+    this.pharmacySearchRepository,
+    MedicineApiService? medicineApiService,
+  }) : medicineApiService = medicineApiService ?? MedicineApiService(),
+       super(const CustomerOrdersState());
 
   Future<void> syncWithCustomer(String? customerId) async {
     repository.setAuthenticatedCustomerId(customerId);
@@ -234,17 +240,32 @@ class CustomerOrdersCubit extends Cubit<CustomerOrdersState> {
   }
 
   /// Adds all items from a previous [OrderModel] back into the customer's cart.
-  int reorderToCart(OrderModel order, CustomerCartCubit cartCubit) {
-    final pharmacy = _resolvePharmacy(order.pharmacyId);
-    final inventory =
-        FirebasePharmacyDetailsRepository.getInventoryForPharmacy(
-          order.pharmacyId,
-        );
+  Future<int> reorderToCart(
+    OrderModel order,
+    CustomerCartCubit cartCubit,
+  ) async {
+    final inventoryRepository =
+        pharmacySearchRepository ?? FirebasePharmacySearchRepository();
+    final pharmacies = await inventoryRepository.getPharmacies();
+    PharmacyDetailModel? pharmacy;
+    for (final candidate in pharmacies) {
+      if (candidate.id == order.pharmacyId) {
+        pharmacy = candidate;
+        break;
+      }
+    }
+    if (pharmacy == null) return 0;
+    final inventory = await inventoryRepository.getInventoryForPharmacy(
+      order.pharmacyId,
+    );
+    final pricedInventory = await medicineApiService.applyOfficialPrices(
+      inventory,
+    );
 
     int addedCount = 0;
     for (final orderItem in order.items) {
       PharmacyInventoryItemModel? matchedItem;
-      for (final inv in inventory) {
+      for (final inv in pricedInventory) {
         if (inv.medicineId == orderItem.medicineId ||
             inv.name == orderItem.medicineName) {
           matchedItem = inv;
@@ -252,43 +273,20 @@ class CustomerOrdersCubit extends Cubit<CustomerOrdersState> {
         }
       }
 
-      final itemToAdd =
-          matchedItem ??
-          PharmacyInventoryItemModel(
-            id: '${order.pharmacyId}_${orderItem.medicineId}',
-            pharmacyId: order.pharmacyId,
-            medicineId: orderItem.medicineId,
-            name: orderItem.medicineName,
-            genericName: orderItem.medicineName,
-            description: orderItem.strength,
-            category: 'جميع الأدوية',
-            price: orderItem.unitPrice,
-            quantity: orderItem.quantity > 0 ? orderItem.quantity : 1,
-            unitDescription: orderItem.strength,
-            form: MedicineForm.tablet,
-            isAvailable: true,
-            publicVisible: true,
-            updatedAt: DateTime.now(),
-          );
-
-      if (!itemToAdd.isAvailable || itemToAdd.quantity <= 0) {
+      if (matchedItem == null || !matchedItem.canPurchase) {
         continue;
       }
 
-      for (int i = 0; i < orderItem.quantity; i++) {
-        if (cartCubit.addToCart(itemToAdd, pharmacy)) {
+      final quantityToAdd = orderItem.quantity < matchedItem.availableQuantity
+          ? orderItem.quantity
+          : matchedItem.availableQuantity;
+      for (int i = 0; i < quantityToAdd; i++) {
+        if (cartCubit.addToCart(matchedItem, pharmacy)) {
           addedCount++;
         }
       }
     }
     return addedCount;
-  }
-
-  PharmacyDetailModel _resolvePharmacy(String pharmacyId) {
-    for (final p in FirebasePharmacySearchRepository.defaultPharmacies) {
-      if (p.id == pharmacyId) return p;
-    }
-    return FirebasePharmacyDetailsRepository.getPharmacyById(pharmacyId);
   }
 
   @override

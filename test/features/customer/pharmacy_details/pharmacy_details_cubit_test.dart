@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'dart:async';
 
 import 'package:http/http.dart' as http;
@@ -91,11 +93,14 @@ void main() {
     expect(cubit.state.cartItemCount, 0);
   });
 
-  test('initialSearchQuery filters items on start and allows clearing', () {
+  test('initialSearchQuery filters items on start and allows clearing', () async {
     final searchCubit = PharmacyDetailsCubit(
       repository: repository,
+      medicineApiService: _localMedicineApiService(),
       initialSearchQuery: 'Panadol',
     );
+    searchCubit.loadPharmacyDetails('pharmacy_al_nour');
+    await pumpEventQueue();
     expect(searchCubit.state.searchQuery, 'Panadol');
     expect(
       searchCubit.state.filteredItems.every(
@@ -238,6 +243,18 @@ void main() {
   );
 }
 
-MedicineApiService _localMedicineApiService() => MedicineApiService(
-  client: MockClient((_) async => http.Response('[]', 200)),
-);
+MedicineApiService _localMedicineApiService() {
+  final catalog = generate120Medicines()
+      .map(
+        (item) => {
+          'commercial_name_en': '${item.name} ${item.unitDescription}',
+          'price_egp': item.price,
+        },
+      )
+      .toList();
+  return MedicineApiService(
+    client: MockClient(
+      (_) async => http.Response.bytes(utf8.encode(jsonEncode(catalog)), 200),
+    ),
+  );
+}

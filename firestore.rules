@@ -67,7 +67,7 @@ service cloud.firestore {
           .hasOnly(['status', 'updatedAt', 'rejectionReason']) &&
         (
           (resource.data.customerId == request.auth.uid &&
-            resource.data.status in ['pending', 'completed'] &&
+            resource.data.status == 'pending' &&
             request.resource.data.status == 'cancelled') ||
           (ownsPharmacy(resource.data.pharmacyId) &&
             request.resource.data.status in [
@@ -83,8 +83,18 @@ service cloud.firestore {
 
     match /inventory/{itemId} {
       allow read: if isSignedIn();
-      allow create, update, delete: if isSignedIn() &&
-        request.resource.data.pharmacyId == request.auth.uid;
+      allow create: if isSignedIn() &&
+        request.resource.data.pharmacyId == request.auth.uid &&
+        request.resource.data.get('reservedQuantity', 0) == 0;
+      allow update: if isSignedIn() &&
+        request.resource.data.pharmacyId == request.auth.uid &&
+        request.resource.data.get('reservedQuantity', 0) ==
+          resource.data.get('reservedQuantity', 0) &&
+        request.resource.data.quantity >=
+          request.resource.data.get('reservedQuantity', 0);
+      allow delete: if isSignedIn() &&
+        resource.data.pharmacyId == request.auth.uid &&
+        resource.data.get('reservedQuantity', 0) == 0;
     }
   }
 }

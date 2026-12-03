@@ -363,6 +363,7 @@ class FirebaseCustomerOrderRepository implements CustomerOrderRepository {
       if (existing.isPaid) {
         await PaymobService().refundTransaction(
           transactionId: existing.paymentTransactionId ?? existing.id,
+          restoreInventory: true,
         );
         updatedPaymentStatus = 'refund_pending';
       }

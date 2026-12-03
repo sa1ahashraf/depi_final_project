@@ -1,0 +1,63 @@
+{
+  "@@locale": "ar",
+  "language": "اللغة",
+  "arabic": "العربية",
+  "english": "الإنجليزية",
+  "currency": "ج.م",
+  "account": "حسابي",
+  "guestCustomer": "عميل مساعد",
+  "unregisteredUser": "مستخدم غير مسجل",
+  "orders": "الطلبات",
+  "savedAddresses": "العناوين المحفوظة",
+  "signIn": "تسجيل الدخول",
+  "signOut": "تسجيل الخروج",
+  "pharmacies": "الصيدليات",
+  "cart": "السلة",
+  "myOrders": "طلباتي",
+  "cartTitle": "سلة المشتريات والدفع",
+  "paymentMethod": "طريقة الدفع",
+  "cashOnDelivery": "دفع عند الاستلام",
+  "cardPaymob": "بطاقة بنكية (Paymob)",
+  "walletPaymob": "محفظة إلكترونية (Paymob / Vodafone Cash)",
+  "invoiceSummary": "ملخص الفاتورة",
+  "medicineSubtotal": "إجمالي الأدوية المحددة",
+  "deliveryFee": "رسوم التوصيل",
+  "finalTotal": "الإجمالي النهائي",
+  "multiPharmacyNotice": "سيتم إنشاء طلب مستقل لكل صيدلية.",
+  "deliveryAddress": "عنوان التوصيل",
+  "addAddress": "إضافة عنوان",
+  "addNewAddress": "إضافة عنوان توصيل جديد",
+  "home": "المنزل",
+  "addressLabel": "تسمية العنوان (مثال: المنزل، العمل)",
+  "addressDetails": "العنوان بالتفصيل",
+  "addressHint": "الشارع، رقم العمارة، الدور، الشقة",
+  "saveAndUseAddress": "حفظ واستخدام هذا العنوان",
+  "noDeliveryAddress": "لم يتم تحديد عنوان توصيل. أضف عنوانًا للمتابعة.",
+  "priceUnavailable": "السعر غير متاح",
+  "stockUnknown": "التوفر غير معروف",
+  "outOfStock": "غير متوفر",
+  "availableBoxes": "متوفر {count} علب",
+  "@availableBoxes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "selectedItemUnavailable": "سعر أو توفر أحد الأصناف المحددة غير مؤكد. احذفه أو حدّث السلة قبل الدفع.",
+  "checkoutTotal": "تأكيد وإرسال الطلب ({amount} ج.م)",
+  "@checkoutTotal": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "orderHistoryTitle": "طلباتي وسجل الطلبات",
+  "emptyOrders": "لا توجد طلبات حتى الآن",
+  "searchPharmacies": "البحث عن الصيدليات",
+  "visitPharmacy": "عرض الصيدلية",
+  "paymentPending": "جارٍ تأكيد الدفع",
+  "paymentFailed": "فشل الدفع",
+  "paymentSuccess": "تم تأكيد الدفع"
+}

@@ -7,11 +7,13 @@ import 'package:depi_final_project/features/customer/cart/presentation/screens/c
 import 'package:depi_final_project/features/customer/orders/logic/cubits/customer_orders_cubit.dart';
 import 'package:depi_final_project/features/customer/orders/presentation/screens/customer_orders_screen.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/data/repositories/pharmacy_details_repository.dart';
+import 'package:depi_final_project/features/customer/shared/services/medicine_api_service.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/presentation/screens/pharmacy_details_screen.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/presentation/widgets/cart_bottom_sheet_widget.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/presentation/widgets/floating_cart_bar.dart';
 import 'package:depi_final_project/features/customer/shared/customer_auth_helper.dart';
 import 'package:depi_final_project/features/customer/shared/widgets/customer_bottom_nav_bar.dart';
+
 import '../../data/models/pharmacy_search_result_model.dart';
 import '../../data/repositories/firebase_pharmacy_search_repository.dart';
 import '../../data/repositories/pharmacy_search_repository.dart';
@@ -27,6 +29,7 @@ import '../widgets/sort_options_bar.dart';
 class PharmacySearchScreen extends StatelessWidget {
   final PharmacySearchRepository? repository;
   final PharmacyDetailsRepository? pharmacyDetailsRepository;
+  final MedicineApiService? medicineApiService;
   final String? initialQuery;
   final ValueChanged<PharmacySearchResultModel>? onPharmacySelected;
 
@@ -34,6 +37,7 @@ class PharmacySearchScreen extends StatelessWidget {
     super.key,
     this.repository,
     this.pharmacyDetailsRepository,
+    this.medicineApiService,
     this.initialQuery,
     this.onPharmacySelected,
   });
@@ -43,7 +47,10 @@ class PharmacySearchScreen extends StatelessWidget {
     return BlocProvider(
       create: (context) {
         final repo = repository ?? FirebasePharmacySearchRepository();
-        final cubit = PharmacySearchCubit(repository: repo);
+        final cubit = PharmacySearchCubit(
+          repository: repo,
+          medicineApiService: medicineApiService,
+        );
         cubit.loadData();
         if (initialQuery != null && initialQuery!.isNotEmpty) {
           cubit.updateSearchQuery(initialQuery!);
@@ -52,6 +59,7 @@ class PharmacySearchScreen extends StatelessWidget {
       },
       child: _PharmacySearchView(
         pharmacyDetailsRepository: pharmacyDetailsRepository,
+        medicineApiService: medicineApiService,
         onPharmacySelected: onPharmacySelected,
       ),
     );
@@ -60,10 +68,12 @@ class PharmacySearchScreen extends StatelessWidget {
 
 class _PharmacySearchView extends StatefulWidget {
   final PharmacyDetailsRepository? pharmacyDetailsRepository;
+  final MedicineApiService? medicineApiService;
   final ValueChanged<PharmacySearchResultModel>? onPharmacySelected;
 
   const _PharmacySearchView({
     this.pharmacyDetailsRepository,
+    this.medicineApiService,
     this.onPharmacySelected,
   });
 
@@ -144,10 +154,10 @@ class _PharmacySearchViewState extends State<_PharmacySearchView> {
                   cartItemCount: cartCubit?.state.totalItemCount ?? 0,
                   onOpenCart: cartCubit != null
                       ? () => Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => const CustomerCartScreen(),
-                            ),
-                          )
+                          MaterialPageRoute(
+                            builder: (_) => const CustomerCartScreen(),
+                          ),
+                        )
                       : null,
                   activeOrdersCount: ordersCubit?.state.activeOrdersCount ?? 0,
                   onOpenOrders: ordersCubit != null
@@ -172,7 +182,9 @@ class _PharmacySearchViewState extends State<_PharmacySearchView> {
                   initialQuery: state.searchQuery,
                   activeFilterCount: state.filters.activeCount,
                   onSearchChanged: (query) {
-                    context.read<PharmacySearchCubit>().updateSearchQuery(query);
+                    context.read<PharmacySearchCubit>().updateSearchQuery(
+                      query,
+                    );
                   },
                   onClear: () {
                     context.read<PharmacySearchCubit>().clearSearch();
@@ -184,8 +196,8 @@ class _PharmacySearchViewState extends State<_PharmacySearchView> {
                       categories: state.categories,
                       onApply: (newFilters) {
                         context.read<PharmacySearchCubit>().updateFilters(
-                              newFilters,
-                            );
+                          newFilters,
+                        );
                       },
                     );
                   },
@@ -195,7 +207,9 @@ class _PharmacySearchViewState extends State<_PharmacySearchView> {
                 SortOptionsBar(
                   selectedSort: state.sortOption,
                   onSortSelected: (option) {
-                    context.read<PharmacySearchCubit>().updateSortOption(option);
+                    context.read<PharmacySearchCubit>().updateSortOption(
+                      option,
+                    );
                   },
                 ),
 
@@ -265,8 +279,8 @@ class _PharmacySearchViewState extends State<_PharmacySearchView> {
                 selected: isSelected,
                 onSelected: (selected) {
                   context.read<PharmacySearchCubit>().selectCategory(
-                        selected ? cat : 'الكل',
-                      );
+                    selected ? cat : 'الكل',
+                  );
                 },
                 selectedColor: const Color(0xFF005C53),
                 labelStyle: TextStyle(
@@ -344,6 +358,7 @@ class _PharmacySearchViewState extends State<_PharmacySearchView> {
           pharmacyId: result.pharmacy.id,
           pharmacy: result.pharmacy,
           repository: widget.pharmacyDetailsRepository,
+          medicineApiService: widget.medicineApiService,
           preloadCartForDemo: false,
           initialSearchQuery: currentSearchQuery,
         ),
@@ -382,9 +397,7 @@ class _PharmacySearchViewState extends State<_PharmacySearchView> {
                   return;
                 }
                 Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => const CustomerCartScreen(),
-                  ),
+                  MaterialPageRoute(builder: (_) => const CustomerCartScreen()),
                 );
               },
               onCheckoutSelected: (selectedPharmacies, total) {
@@ -397,9 +410,7 @@ class _PharmacySearchViewState extends State<_PharmacySearchView> {
                   return;
                 }
                 Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => const CustomerCartScreen(),
-                  ),
+                  MaterialPageRoute(builder: (_) => const CustomerCartScreen()),
                 );
               },
             );

@@ -27,16 +27,11 @@ class PharmacyDetailsCubit extends Cubit<PharmacyDetailsState> {
           status: PharmacyDetailsStatus.loaded,
           pharmacy: initialPharmacy ??
               FirebasePharmacyDetailsRepository.getPharmacyById(pharmacyId),
-          allItems:
-              FirebasePharmacyDetailsRepository.getInventoryForPharmacy(pharmacyId),
-          filteredItems: _filterItems(
-            FirebasePharmacyDetailsRepository.getInventoryForPharmacy(pharmacyId),
-            'جميع الأدوية',
-            initialSearchQuery,
-          ),
+          allItems: const [],
+          filteredItems: const [],
           searchQuery: initialSearchQuery,
           categories: const [
-            'جميع الأدوية (120)',
+            'جميع الأدوية',
             'مسكنات وحرارة',
             'البرد والإنفلونزا',
             'فيتامينات ومناعة',
@@ -154,12 +149,13 @@ class PharmacyDetailsCubit extends Cubit<PharmacyDetailsState> {
   }
 
   bool addToCart(PharmacyInventoryItemModel item) {
-    if (!item.isAvailable || item.quantity <= 0) {
+    if (!item.canPurchase) {
       return false; // Out of stock cannot be added
     }
 
     final updatedCart = Map<String, CartItemModel>.from(state.cart);
     final currentQuantity = updatedCart[item.id]?.quantity ?? 0;
+    if (currentQuantity >= item.availableQuantity) return false;
     final pharmacy = state.pharmacy;
     final phId = item.pharmacyId.isNotEmpty
         ? item.pharmacyId
@@ -293,7 +289,7 @@ class PharmacyDetailsCubit extends Cubit<PharmacyDetailsState> {
     String category,
     String query,
   ) {
-    var result = items;
+    var result = items.where((item) => item.stockVerified).toList();
     if (category != 'جميع الأدوية' && !category.startsWith('جميع الأدوية')) {
       result = result.where((item) => item.category.trim() == category).toList();
     }

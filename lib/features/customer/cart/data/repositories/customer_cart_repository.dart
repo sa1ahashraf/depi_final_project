@@ -26,11 +26,7 @@ class CustomerCartRepository {
   FirebaseFirestore? _tryGetFirestore() {
     if (!enableFirestoreSync) return null;
     if (_firestoreOverride != null) return _firestoreOverride;
-    try {
-      return FirebaseFirestore.instance;
-    } catch (_) {
-      return null;
-    }
+    return FirebaseFirestore.instance;
   }
 
   Future<PersistedCartData> loadCart(String userId) async {
@@ -69,13 +65,17 @@ class CustomerCartRepository {
           description: itemMap['description'] as String? ?? '',
           category: itemMap['category'] as String? ?? 'جميع الأدوية',
           price: (itemMap['price'] as num?)?.toDouble() ?? 0.0,
-          quantity: (itemMap['stockQuantity'] as num?)?.toInt() ?? 10,
+          priceVerified: itemMap['priceVerified'] as bool? ?? false,
+          quantity: (itemMap['stockQuantity'] as num?)?.toInt() ?? 0,
+          reservedQuantity:
+              (itemMap['reservedQuantity'] as num?)?.toInt() ?? 0,
+          stockVerified: itemMap['stockVerified'] as bool? ?? false,
           unitDescription: itemMap['unitDescription'] as String? ?? '',
           form: MedicineForm.values.firstWhere(
             (f) => f.value == itemMap['form'],
             orElse: () => MedicineForm.tablet,
           ),
-          isAvailable: itemMap['isAvailable'] as bool? ?? true,
+          isAvailable: itemMap['isAvailable'] as bool? ?? false,
           publicVisible: true,
           updatedAt: DateTime.now(),
         );
@@ -114,8 +114,50 @@ class CustomerCartRepository {
         items: items,
         selectedPharmacyIds: selected,
       );
-    } catch (_) {
-      return const PersistedCartData();
+    } on Exception catch (error) {
+      throw StateError('Failed to load the saved cart: $error');
+    }
+  }
+
+  Future<Map<String, PharmacyInventoryItemModel>> refreshInventoryItems(
+    Iterable<CartItemModel> items,
+  ) async {
+    final firestore = _tryGetFirestore();
+    if (firestore == null) {
+      return {for (final cartItem in items) cartItem.item.id: cartItem.item};
+    }
+
+    final cartItems = items.toList(growable: false);
+    try {
+      final snapshots = await Future.wait(
+        cartItems.map(
+          (cartItem) => firestore
+              .collection('inventory')
+              .doc(cartItem.item.id)
+              .get(const GetOptions(source: Source.server))
+              .timeout(const Duration(seconds: 4)),
+        ),
+      );
+      return {
+        for (var index = 0; index < cartItems.length; index++)
+          cartItems[index].item.id:
+              snapshots[index].exists &&
+                  snapshots[index].data()?['pharmacyId'] ==
+                      cartItems[index].effectivePharmacyId
+              ? PharmacyInventoryItemModel.fromMap(
+                  snapshots[index].data()!,
+                  documentId: snapshots[index].id,
+                )
+              : cartItems[index].item.copyWith(
+                  price: 0,
+                  priceVerified: false,
+                  quantity: 0,
+                  stockVerified: false,
+                  isAvailable: false,
+                ),
+      };
+    } on Exception catch (error) {
+      throw StateError('Failed to refresh live inventory: $error');
     }
   }
 
@@ -152,7 +194,10 @@ class CustomerCartRepository {
                   'description': cartItem.item.description,
                   'category': cartItem.item.category,
                   'price': cartItem.item.price,
+                  'priceVerified': cartItem.item.priceVerified,
                   'stockQuantity': cartItem.item.quantity,
+                  'reservedQuantity': cartItem.item.reservedQuantity,
+                  'stockVerified': cartItem.item.stockVerified,
                   'unitDescription': cartItem.item.unitDescription,
                   'form': cartItem.item.form.value,
                   'isAvailable': cartItem.item.isAvailable,
@@ -162,8 +207,8 @@ class CustomerCartRepository {
             'updatedAt': FieldValue.serverTimestamp(),
           })
           .timeout(const Duration(seconds: 4));
-    } catch (_) {
-      // Non-fatal offline fallback
+    } on Exception catch (error) {
+      throw StateError('Failed to save the cart: $error');
     }
   }
 }

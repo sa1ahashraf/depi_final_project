@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:depi_final_project/core/theme/app_colors.dart';
 import 'package:depi_final_project/core/widgets/feedback/app_feedback.dart';
+import 'package:depi_final_project/core/utils/localized_currency.dart';
 import 'package:depi_final_project/features/customer/cart/logic/cubits/customer_cart_cubit.dart';
 import 'package:depi_final_project/features/customer/cart/logic/cubits/customer_cart_state.dart';
 import 'package:depi_final_project/features/customer/cart/presentation/screens/customer_cart_screen.dart';
@@ -438,7 +439,7 @@ class _PharmacyDetailsViewState extends State<_PharmacyDetailsView> {
                   Navigator.pop(sheetContext);
                   AppFeedback.showSnackBar(
                     context,
-                    'جاري الانتقال لإتمام الطلب بقيمة ${liveState.cartTotal.toStringAsFixed(0)} ج.م',
+                    'جاري الانتقال لإتمام الطلب بقيمة ${context.formatEgp(liveState.cartTotal)}',
                     type: FeedbackType.success,
                   );
                 },

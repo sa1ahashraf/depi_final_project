@@ -18,8 +18,8 @@ import 'package:depi_final_project/features/customer/orders/logic/cubits/custome
 import 'package:depi_final_project/features/customer/pharmacy_details/data/models/pharmacy_detail_model.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/data/models/pharmacy_inventory_item_model.dart';
 import 'package:depi_final_project/features/customer/shared/services/medicine_api_service.dart';
-import 'package:depi_final_project/features/customer/shared/services/pharmacy_api_service.dart';
 import 'package:depi_final_project/features/customer/shared/widgets/customer_bottom_nav_bar.dart';
+import 'package:depi_final_project/l10n/generated/app_localizations.dart';
 
 class FakePaymobService extends PaymobService {
   final StreamController<PaymobPaymentStatus> _paymentController =
@@ -133,15 +133,12 @@ void main() {
   });
 
   test('AddressModel restores legacy saved address fields', () {
-    final address = AddressModel.fromMap(
-      {
-        'uid': 'user_a',
-        'title': 'المنزل',
-        'addressLine': 'شارع 9، المعادي',
-        'phoneNumber': '01012345678',
-      },
-      documentId: 'legacy-address',
-    );
+    final address = AddressModel.fromMap({
+      'uid': 'user_a',
+      'title': 'المنزل',
+      'addressLine': 'شارع 9، المعادي',
+      'phoneNumber': '01012345678',
+    }, documentId: 'legacy-address');
 
     expect(address.id, 'legacy-address');
     expect(address.userId, 'user_a');
@@ -151,12 +148,8 @@ void main() {
   });
 
   test(
-    'PharmacyApiService & MedicineApiService parse API medicine data cleanly',
+    'MedicineApiService uses catalog prices without inventing pharmacy stock',
     () async {
-      expect(PharmacyApiService.isApiBackedPharmacy('pharmacy_el_ezaby'), true);
-      expect(PharmacyApiService.isApiBackedPharmacy('pharmacy_seif'), true);
-      expect(PharmacyApiService.isApiBackedPharmacy('pharmacy_al_nour'), false);
-
       var requestCount = 0;
       final mockClient = MockClient((request) async {
         requestCount++;
@@ -196,10 +189,22 @@ void main() {
       expect(results.first.name, 'PANADOL EXTRA 24 F.C.TABS.');
       expect(results.first.genericName, 'PARACETAMOL + CAFFEINE');
       expect(results.first.price, 64.5);
+      expect(results.first.priceVerified, true);
+      expect(results.first.stockVerified, false);
+      expect(results.first.availableQuantity, 0);
+      expect(results.first.canPurchase, false);
       expect(results.first.unitDescription, 'أقراص أو كبسولات');
 
       final refreshed = await apiService.applyOfficialPrices([medicine]);
       expect(refreshed.single.price, 64.5);
+      expect(refreshed.single.priceVerified, true);
+
+      final unmatched = medicine.copyWith(name: 'Unknown Medicine');
+      final withoutOfficialPrice = await apiService.applyOfficialPrices([
+        unmatched,
+      ]);
+      expect(withoutOfficialPrice.single.price, 0);
+      expect(withoutOfficialPrice.single.priceVerified, false);
 
       await apiService.searchMedicinesFromApi('caffeine');
       expect(requestCount, 1);
@@ -246,6 +251,7 @@ void main() {
             locale: const Locale('ar'),
             supportedLocales: const [Locale('ar'), Locale('en')],
             localizationsDelegates: const [
+              AppLocalizations.delegate,
               GlobalMaterialLocalizations.delegate,
               GlobalWidgetsLocalizations.delegate,
               GlobalCupertinoLocalizations.delegate,
@@ -262,7 +268,7 @@ void main() {
       expect(find.text('حسابي'), findsOneWidget);
 
       // Select Paymob mobile wallets, including Vodafone Cash.
-      const walletOption = 'محفظة إلكترونية (Paymob - تشمل Vodafone Cash)';
+      const walletOption = 'محفظة إلكترونية (Paymob / Vodafone Cash)';
       await tester.ensureVisible(find.text(walletOption));
       await tester.pumpAndSettle();
       await tester.tap(find.text(walletOption));

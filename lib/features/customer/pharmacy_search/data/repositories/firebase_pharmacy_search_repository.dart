@@ -113,126 +113,93 @@ class FirebasePharmacySearchRepository implements PharmacySearchRepository {
     ),
   ];
 
-  static Map<String, List<PharmacyInventoryItemModel>> generateMultiPharmacyInventory() {
-    final baseMedicines = generate120Medicines();
-    final result = <String, List<PharmacyInventoryItemModel>>{};
-
-    for (final pharmacy in defaultPharmacies) {
-      final pharmacyItems = <PharmacyInventoryItemModel>[];
-      for (int i = 0; i < baseMedicines.length; i++) {
-        final original = baseMedicines[i];
-        
-        // Vary price and quantity slightly between pharmacies to make comparisons realistic
-        double price = original.price;
-        if (pharmacy.id == 'pharmacy_al_amal') {
-          // Slightly discounted prices at Al-Amal
-          price = (original.price * 0.95).roundToDouble();
-          if (price < 1.0) price = original.price;
-        } else if (pharmacy.id == 'pharmacy_misr') {
-          price = original.price + 1.0;
-        }
-
-        // Vary stock
-        int quantity = original.quantity;
-        if (pharmacy.id == 'pharmacy_19011' && i % 4 == 0) {
-          quantity = 0; // Out of stock for testing
-        }
-
-        pharmacyItems.add(
-          original.copyWith(
-            id: '${pharmacy.id}_${original.id}',
+  static Map<String, List<PharmacyInventoryItemModel>>
+  generateMultiPharmacyInventory() {
+    final medicines = generate120Medicines();
+    return {
+      for (final pharmacy in defaultPharmacies)
+        pharmacy.id: medicines.map((medicine) {
+          final quantity =
+              pharmacy.id == 'pharmacy_19011' &&
+                  medicine.name == 'Panadol Extra'
+              ? 0
+              : medicine.quantity;
+          return medicine.copyWith(
+            id: '${pharmacy.id}_${medicine.id}',
             pharmacyId: pharmacy.id,
-            price: price,
             quantity: quantity,
             isAvailable: quantity > 0,
-          ),
-        );
-      }
-      result[pharmacy.id] = pharmacyItems;
-    }
-    return result;
+          );
+        }).toList(),
+    };
   }
 
   @override
   Stream<List<PharmacyDetailModel>> getPharmaciesStream() async* {
-    yield defaultPharmacies;
-
-    try {
-      final snapshots = _firestore
-          .collection(FirestoreCollections.pharmacies)
-          .where(FirestoreFields.isActive, isEqualTo: true)
-          .snapshots();
-
-      await for (final snapshot in snapshots) {
-        final byId = <String, PharmacyDetailModel>{
-          for (final p in defaultPharmacies) p.id: p,
-        };
-        for (final doc in snapshot.docs) {
-          final model = PharmacyDetailModel.fromMap(
-            doc.data(),
-            documentId: doc.id,
-          );
-          byId[model.id] = model;
-        }
-        yield byId.values.toList();
-      }
-    } catch (_) {
-      // Fallback kept
+    await for (final snapshot in _firestore
+        .collection(FirestoreCollections.pharmacies)
+        .where(FirestoreFields.isActive, isEqualTo: true)
+        .snapshots()) {
+      yield snapshot.docs
+          .map(
+            (doc) => PharmacyDetailModel.fromMap(
+              doc.data(),
+              documentId: doc.id,
+            ),
+          )
+          .toList();
     }
   }
 
   @override
   Stream<List<PharmacyInventoryItemModel>> getAllInventoriesStream() async* {
-    final multiInventory = generateMultiPharmacyInventory();
-    final baseItems = multiInventory.values.expand((list) => list).toList();
-    yield baseItems;
-
-    try {
-      final snapshots = _firestore
-          .collection(FirestoreCollections.inventory)
-          .where(FirestoreFields.isAvailable, isEqualTo: true)
-          .snapshots();
-
-      await for (final snapshot in snapshots) {
-        final byId = <String, PharmacyInventoryItemModel>{
-          for (final item in baseItems) item.id: item,
-        };
-        for (final doc in snapshot.docs) {
-          final item = PharmacyInventoryItemModel.fromMap(
-            doc.data(),
-            documentId: doc.id,
-          );
-          byId[item.id] = item;
-        }
-        yield byId.values.toList();
-      }
-    } catch (_) {
-      // Fallback kept
+    await for (final snapshot in _firestore
+        .collection(FirestoreCollections.inventory)
+        .where(FirestoreFields.publicVisible, isEqualTo: true)
+        .snapshots()) {
+      yield snapshot.docs
+          .map(
+            (doc) => PharmacyInventoryItemModel.fromMap(
+              doc.data(),
+              documentId: doc.id,
+            ),
+          )
+          .toList();
     }
   }
 
   @override
   Future<List<PharmacyDetailModel>> getPharmacies() async {
-    try {
-      final snapshot = await _firestore
-          .collection(FirestoreCollections.pharmacies)
-          .where(FirestoreFields.isActive, isEqualTo: true)
-          .get();
-
-      if (snapshot.docs.isNotEmpty) {
-        return snapshot.docs.map((doc) {
-          return PharmacyDetailModel.fromMap(doc.data(), documentId: doc.id);
-        }).toList();
-      }
-    } catch (_) {}
-    return defaultPharmacies;
+    final snapshot = await _firestore
+        .collection(FirestoreCollections.pharmacies)
+        .where(FirestoreFields.isActive, isEqualTo: true)
+        .get();
+    return snapshot.docs
+        .map(
+          (doc) => PharmacyDetailModel.fromMap(
+            doc.data(),
+            documentId: doc.id,
+          ),
+        )
+        .toList();
   }
 
   @override
   Future<List<PharmacyInventoryItemModel>> getInventoryForPharmacy(
     String pharmacyId,
   ) async {
-    final multiInventory = generateMultiPharmacyInventory();
-    return multiInventory[pharmacyId] ?? generate120Medicines();
+    final snapshot = await _firestore
+        .collection(FirestoreCollections.inventory)
+        .where('pharmacyId', isEqualTo: pharmacyId)
+        .where(FirestoreFields.publicVisible, isEqualTo: true)
+        .get();
+    return snapshot.docs
+        .map(
+          (doc) => PharmacyInventoryItemModel.fromMap(
+            doc.data(),
+            documentId: doc.id,
+          ),
+        )
+        .toList();
   }
 }

@@ -21,16 +21,21 @@ class PharmacySearchCubit extends Cubit<PharmacySearchState> {
   PharmacySearchCubit({
     required this.repository,
     MedicineApiService? medicineApiService,
+    bool useDemoData = false,
   }) : medicineApiService = medicineApiService ?? MedicineApiService(),
        super(
         PharmacySearchState(
           status: PharmacySearchStatus.loaded,
-          allPharmacies: FirebasePharmacySearchRepository.defaultPharmacies,
-          allInventories:
-              FirebasePharmacySearchRepository.generateMultiPharmacyInventory()
+          allPharmacies: useDemoData
+              ? FirebasePharmacySearchRepository.defaultPharmacies
+              : const [],
+          allInventories: useDemoData
+              ? FirebasePharmacySearchRepository
+                  .generateMultiPharmacyInventory()
                   .values
                   .expand((list) => list)
-                  .toList(),
+                  .toList()
+              : const [],
         ),
       ) {
     // Process initial results immediately
@@ -145,51 +150,6 @@ class PharmacySearchCubit extends Cubit<PharmacySearchState> {
       ),
     );
 
-    if (query.trim().length >= 2) {
-      unawaited(_enrichFromMedicineApi(query.trim()));
-    }
-  }
-
-  Future<void> _enrichFromMedicineApi(String query) async {
-    try {
-      final apiItems = await medicineApiService.searchMedicinesFromApi(query);
-      if (isClosed || apiItems.isEmpty || state.searchQuery.trim() != query) {
-        return;
-      }
-      final officialInventories = await medicineApiService.applyOfficialPrices(
-        state.allInventories,
-      );
-      final byId = <String, PharmacyInventoryItemModel>{
-        for (final item in officialInventories) item.id: item,
-      };
-      for (final item in apiItems) {
-        byId[item.id] = item;
-      }
-      final mergedInventories = byId.values.toList();
-      final results = _computeResults(
-        state.allPharmacies,
-        mergedInventories,
-        state.searchQuery,
-        state.sortOption,
-        state.filters,
-      );
-      emit(
-        state.copyWith(
-          allInventories: mergedInventories,
-          results: results,
-          status: PharmacySearchStatus.loaded,
-          clearErrorMessage: true,
-        ),
-      );
-    } on Exception catch (error) {
-      if (isClosed || state.searchQuery.trim() != query) return;
-      emit(
-        state.copyWith(
-          status: PharmacySearchStatus.error,
-          errorMessage: 'تعذر تحديث أسعار الأدوية: $error',
-        ),
-      );
-    }
   }
 
   void clearSearch() {
@@ -254,8 +214,7 @@ class PharmacySearchCubit extends Cubit<PharmacySearchState> {
       if (filters.digitalPaymentOnly) {
         final hasDigital = pharmacy.paymentMethods.any(
           (p) =>
-              p.contains('InstaPay') ||
-              p.contains('إكسترا باي') ||
+              p.contains('Paymob') ||
               p.contains('فودافون كاش'),
         );
         if (!hasDigital) continue;
@@ -266,7 +225,7 @@ class PharmacySearchCubit extends Cubit<PharmacySearchState> {
       // 2. Medicine-level filtering
       // By default, matched items only include medicines that are in stock and available
       var matched = pharmacyItems
-          .where((item) => item.isAvailable && item.quantity > 0)
+          .where((item) => item.canPurchase)
           .toList();
 
       // Category filter
@@ -283,7 +242,7 @@ class PharmacySearchCubit extends Cubit<PharmacySearchState> {
       // Stock filter
       if (filters.inStockOnly) {
         matched =
-            matched.where((item) => item.isAvailable && item.quantity > 0).toList();
+            matched.where((item) => item.canPurchase).toList();
       }
 
       // Dosage Form filter
@@ -312,7 +271,7 @@ class PharmacySearchCubit extends Cubit<PharmacySearchState> {
           matched =
               matched.where((item) {
                 // Must be available in stock in this pharmacy
-                if (!item.isAvailable || item.quantity <= 0) return false;
+                if (!item.canPurchase) return false;
 
                 final name = item.name.toLowerCase();
                 final generic = item.genericName.toLowerCase();

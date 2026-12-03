@@ -1,10 +1,12 @@
 import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:depi_final_project/features/customer/cart/data/repositories/customer_cart_repository.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/data/models/cart_item_model.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/data/models/pharmacy_detail_model.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/data/models/pharmacy_inventory_item_model.dart';
 import 'package:depi_final_project/features/customer/shared/services/medicine_api_service.dart';
+
 import 'customer_cart_state.dart';
 
 class CustomerCartCubit extends Cubit<CustomerCartState> {
@@ -28,12 +30,30 @@ class CustomerCartCubit extends Cubit<CustomerCartState> {
     }
     _activeUserId = normalized;
     final repo = repository ?? CustomerCartRepository();
-    final persisted = await repo.loadCart(normalized);
+    late final PersistedCartData persisted;
+    try {
+      persisted = await repo.loadCart(normalized);
+    } on Exception catch (error) {
+      if (isClosed || _activeUserId != normalized) return;
+      emit(
+        CustomerCartState(
+          cartPersistenceError: 'تعذر تحميل السلة المحفوظة: $error',
+        ),
+      );
+      return;
+    }
     if (isClosed || _activeUserId != normalized) return;
-    if (persisted.items.isNotEmpty) {
+    if (persisted.items.isEmpty) {
+      emit(const CustomerCartState());
+    } else {
       try {
+        final liveInventory = await repo.refreshInventoryItems(
+          persisted.items.values,
+        );
         final refreshedItems = await medicineApiService.applyOfficialPrices(
-          persisted.items.values.map((cartItem) => cartItem.item),
+          persisted.items.values.map(
+            (cartItem) => liveInventory[cartItem.item.id]!,
+          ),
         );
         if (isClosed || _activeUserId != normalized) return;
         final refreshedById = {
@@ -51,18 +71,23 @@ class CustomerCartCubit extends Cubit<CustomerCartState> {
             selectedPharmacyIds: persisted.selectedPharmacyIds,
           ),
         );
-        unawaited(
-          repo.saveCart(
-            userId: normalized,
-            items: cartItems,
-            selectedPharmacyIds: persisted.selectedPharmacyIds,
-          ),
-        );
+        _persistCart();
       } on Exception catch (error) {
         if (isClosed || _activeUserId != normalized) return;
+        final unavailableItems = {
+          for (final entry in persisted.items.entries)
+            entry.key: entry.value.copyWith(
+              item: entry.value.item.copyWith(
+                price: 0,
+                priceVerified: false,
+                stockVerified: false,
+                isAvailable: false,
+              ),
+            ),
+        };
         emit(
           CustomerCartState(
-            items: persisted.items,
+            items: unavailableItems,
             selectedPharmacyIds: persisted.selectedPharmacyIds,
             priceRefreshError: 'تعذر تحديث أسعار الأدوية: $error',
           ),
@@ -75,26 +100,47 @@ class CustomerCartCubit extends Cubit<CustomerCartState> {
     final uid = _activeUserId;
     if (uid == null || uid.isEmpty) return;
     final repo = repository ?? CustomerCartRepository();
-    unawaited(
-      repo.saveCart(
-        userId: uid,
-        items: state.items,
-        selectedPharmacyIds: state.selectedPharmacyIds,
-      ),
-    );
+    final items = state.items;
+    final selectedPharmacyIds = state.selectedPharmacyIds;
+    unawaited(_saveCart(repo, uid, items, selectedPharmacyIds));
+  }
+
+  Future<void> _saveCart(
+    CustomerCartRepository repo,
+    String userId,
+    Map<String, CartItemModel> items,
+    Set<String> selectedPharmacyIds,
+  ) async {
+    try {
+      await repo.saveCart(
+        userId: userId,
+        items: items,
+        selectedPharmacyIds: selectedPharmacyIds,
+      );
+      if (!isClosed &&
+          _activeUserId == userId &&
+          state.cartPersistenceError != null) {
+        emit(state.copyWith(clearCartPersistenceError: true));
+      }
+    } on Exception catch (error) {
+      if (!isClosed && _activeUserId == userId) {
+        emit(state.copyWith(cartPersistenceError: 'تعذر حفظ السلة: $error'));
+      }
+    }
   }
 
   bool addToCart(
     PharmacyInventoryItemModel item,
     PharmacyDetailModel pharmacy,
   ) {
-    if (!item.isAvailable || item.quantity <= 0) {
+    if (!item.canPurchase) {
       return false;
     }
 
     final key = '${pharmacy.id}_${item.id}';
     final updatedItems = Map<String, CartItemModel>.from(state.items);
     final currentQuantity = updatedItems[key]?.quantity ?? 0;
+    if (currentQuantity >= item.availableQuantity) return false;
 
     updatedItems[key] = CartItemModel(
       item: item,
@@ -123,13 +169,16 @@ class CustomerCartCubit extends Cubit<CustomerCartState> {
   void incrementQuantity(String cartKey) {
     final existing = state.items[cartKey];
     if (existing == null) return;
+    if (!existing.item.canPurchase ||
+        existing.quantity >= existing.item.availableQuantity) {
+      return;
+    }
 
     final updatedItems = Map<String, CartItemModel>.from(state.items);
-    updatedItems[cartKey] = existing.copyWith(
-      quantity: existing.quantity + 1,
-    );
+    updatedItems[cartKey] = existing.copyWith(quantity: existing.quantity + 1);
 
     emit(state.copyWith(items: updatedItems, clearPriceRefreshError: true));
+    _persistCart();
   }
 
   void decrementQuantity(String cartKey) {
@@ -147,8 +196,9 @@ class CustomerCartCubit extends Cubit<CustomerCartState> {
     }
 
     // If no more items from this pharmacy, remove from selections
-    final remainingPharmacies =
-        updatedItems.values.map((e) => e.effectivePharmacyId).toSet();
+    final remainingPharmacies = updatedItems.values
+        .map((e) => e.effectivePharmacyId)
+        .toSet();
     final updatedSelections = Set<String>.from(state.selectedPharmacyIds)
       ..retainAll(remainingPharmacies);
 
@@ -159,6 +209,7 @@ class CustomerCartCubit extends Cubit<CustomerCartState> {
         clearPriceRefreshError: true,
       ),
     );
+    _persistCart();
   }
 
   void removeFromCart(String cartKey) {
@@ -168,8 +219,9 @@ class CustomerCartCubit extends Cubit<CustomerCartState> {
     final updatedItems = Map<String, CartItemModel>.from(state.items);
     updatedItems.remove(cartKey);
 
-    final remainingPharmacies =
-        updatedItems.values.map((e) => e.effectivePharmacyId).toSet();
+    final remainingPharmacies = updatedItems.values
+        .map((e) => e.effectivePharmacyId)
+        .toSet();
     final updatedSelections = Set<String>.from(state.selectedPharmacyIds)
       ..retainAll(remainingPharmacies);
 
@@ -180,6 +232,7 @@ class CustomerCartCubit extends Cubit<CustomerCartState> {
         clearPriceRefreshError: true,
       ),
     );
+    _persistCart();
   }
 
   void togglePharmacySelection(String pharmacyId) {
@@ -196,6 +249,7 @@ class CustomerCartCubit extends Cubit<CustomerCartState> {
         clearPriceRefreshError: true,
       ),
     );
+    _persistCart();
   }
 
   void selectOnlyPharmacy(String pharmacyId) {
@@ -205,22 +259,26 @@ class CustomerCartCubit extends Cubit<CustomerCartState> {
         clearPriceRefreshError: true,
       ),
     );
+    _persistCart();
   }
 
   void selectAllPharmacies() {
-    final allPharmacies =
-        state.items.values.map((e) => e.effectivePharmacyId).toSet();
+    final allPharmacies = state.items.values
+        .map((e) => e.effectivePharmacyId)
+        .toSet();
     emit(
       state.copyWith(
         selectedPharmacyIds: allPharmacies,
         clearPriceRefreshError: true,
       ),
     );
+    _persistCart();
   }
 
   void setSelectedPharmacies(Set<String> pharmacyIds) {
-    final validIds =
-        state.items.values.map((e) => e.effectivePharmacyId).toSet();
+    final validIds = state.items.values
+        .map((e) => e.effectivePharmacyId)
+        .toSet();
     final filtered = pharmacyIds.where(validIds.contains).toSet();
     emit(
       state.copyWith(
@@ -228,15 +286,12 @@ class CustomerCartCubit extends Cubit<CustomerCartState> {
         clearPriceRefreshError: true,
       ),
     );
+    _persistCart();
   }
 
   void deselectAllPharmacies() {
-    emit(
-      state.copyWith(
-        selectedPharmacyIds: {},
-        clearPriceRefreshError: true,
-      ),
-    );
+    emit(state.copyWith(selectedPharmacyIds: {}, clearPriceRefreshError: true));
+    _persistCart();
   }
 
   void clearPharmacy(String pharmacyId) {

@@ -3,6 +3,7 @@ import 'package:depi_final_project/core/theme/app_colors.dart';
 import 'package:depi_final_project/core/theme/app_styles.dart';
 import 'package:depi_final_project/features/customer/cart/data/models/cart_pharmacy_group.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/data/models/cart_item_model.dart';
+import 'package:depi_final_project/l10n/generated/app_localizations.dart';
 
 class CartPharmacyGroupCard extends StatelessWidget {
   final CartPharmacyGroup group;
@@ -26,6 +27,7 @@ class CartPharmacyGroupCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final isSelected = group.isSelected;
 
     return Container(
@@ -195,7 +197,7 @@ class CartPharmacyGroupCard extends StatelessWidget {
               children: [
                 Flexible(
                   child: Text(
-                    'مجموع الأدوية (${group.itemCount} أصناف) + توصيل ${deliveryFee.toStringAsFixed(0)} ج.م',
+                    '${l10n.medicineSubtotal} + ${l10n.deliveryFee} ${deliveryFee.toStringAsFixed(2)} ${l10n.currency}',
                     style: const TextStyle(
                       fontSize: 11.5,
                       color: Color(0xFF64748B),
@@ -206,7 +208,7 @@ class CartPharmacyGroupCard extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
                 Text(
-                  '${(group.subtotal + deliveryFee).toStringAsFixed(0)} ج.م',
+                  '${(group.subtotal + deliveryFee).toStringAsFixed(2)} ${l10n.currency}',
                   style: const TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 14,
@@ -256,7 +258,7 @@ class _CartItemRow extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  '${cartItem.item.unitDescription} • ${cartItem.item.price.toStringAsFixed(0)} ج.م للعبوة',
+                  '${cartItem.item.unitDescription} • ${cartItem.item.price.toStringAsFixed(2)} ${AppLocalizations.of(context)!.currency}',
                   style: AppTextStyles.bodySmall.copyWith(
                     color: const Color(0xFF64748B),
                     fontSize: 11,
@@ -264,7 +266,7 @@ class _CartItemRow extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  'الإجمالي: ${cartItem.totalPrice.toStringAsFixed(0)} ج.م',
+                  '${AppLocalizations.of(context)!.finalTotal}: ${cartItem.totalPrice.toStringAsFixed(2)} ${AppLocalizations.of(context)!.currency}',
                   style: AppTextStyles.labelMedium.copyWith(
                     color: AppColors.primary,
                     fontWeight: FontWeight.bold,
@@ -279,7 +281,10 @@ class _CartItemRow extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               IconButton(
-                onPressed: onIncrement,
+                onPressed: cartItem.quantity >=
+                        cartItem.item.availableQuantity
+                    ? null
+                    : onIncrement,
                 icon: const Icon(
                   Icons.add_circle_outline,
                   color: AppColors.primary,

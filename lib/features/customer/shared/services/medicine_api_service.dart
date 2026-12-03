@@ -77,13 +77,15 @@ class MedicineApiService {
           description: details,
           category: drugClass.isNotEmpty ? drugClass : 'جميع الأدوية',
           price: price,
-          quantity: 12,
+          priceVerified: true,
+          quantity: 0,
+          stockVerified: false,
           unitDescription: _routeDescription(_readText(entry, 'route')),
           form: _medicineForm(
             _readText(entry, 'route'),
             name,
           ),
-          isAvailable: true,
+          isAvailable: false,
           publicVisible: true,
           updatedAt: DateTime.now(),
         ),
@@ -99,9 +101,11 @@ class MedicineApiService {
     final database = await _loadDatabase();
     return items.map((item) {
       final price = _findOfficialPrice(item, database);
-      return price == null
-          ? item
-          : item.copyWith(price: price, updatedAt: DateTime.now());
+      return item.copyWith(
+        price: price ?? 0,
+        priceVerified: price != null,
+        updatedAt: DateTime.now(),
+      );
     }).toList(growable: false);
   }
 
@@ -146,6 +150,7 @@ class MedicineApiService {
   ) {
     final itemNameTokens = _nameTokens(item.name);
     final itemNumbers = _numberTokens('${item.name} ${item.unitDescription}');
+    if (itemNameTokens.isEmpty && itemNumbers.isEmpty) return null;
     final candidates = <({double price, int nameLength})>[];
 
     for (final entry in database) {

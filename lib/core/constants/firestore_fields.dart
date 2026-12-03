@@ -38,6 +38,7 @@ abstract final class FirestoreFields {
   // Inventory
   static const String price = 'price';
   static const String quantity = 'quantity';
+  static const String reservedQuantity = 'reservedQuantity';
   static const String isAvailable = 'isAvailable';
   static const String publicVisible = 'publicVisible';
 

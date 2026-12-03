@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,6 +12,8 @@ import 'package:depi_final_project/features/customer/pharmacy_details/presentati
 import 'package:depi_final_project/features/customer/pharmacy_details/presentation/widgets/medicine_search_bar.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/presentation/widgets/missing_medicine_card.dart';
 import 'package:depi_final_project/features/customer/shared/services/medicine_api_service.dart';
+import 'package:depi_final_project/features/customer/pharmacy_details/data/repositories/sample_medicines_data.dart';
+import 'package:depi_final_project/l10n/generated/app_localizations.dart';
 
 import 'pharmacy_details_cubit_test.dart';
 
@@ -36,6 +40,7 @@ void main() {
         locale: const Locale('ar'),
         supportedLocales: const [Locale('ar'), Locale('en')],
         localizationsDelegates: const [
+          AppLocalizations.delegate,
           GlobalMaterialLocalizations.delegate,
           GlobalWidgetsLocalizations.delegate,
           GlobalCupertinoLocalizations.delegate,
@@ -102,8 +107,8 @@ void main() {
       find.text('باراسيتامول + كافيين (مسكن للصداع والآلام)'),
       findsOneWidget,
     );
-    expect(find.text('متوفر 18 علبة'), findsAtLeast(1));
-    expect(find.text('45 ج.م'), findsAtLeast(1));
+    expect(find.textContaining('متوفر 18'), findsAtLeast(1));
+    expect(find.text('45.00 ج.م'), findsAtLeast(1));
     expect(find.text('24 قرص'), findsAtLeast(1));
 
     // Card 2: Congestal Tablets
@@ -112,8 +117,8 @@ void main() {
       find.text('لعلاج أعراض نزلات البرد والاحتقان والرشح'),
       findsOneWidget,
     );
-    expect(find.text('متوفر 25 علبة'), findsAtLeast(1));
-    expect(find.text('31 ج.م'), findsAtLeast(1));
+    expect(find.textContaining('متوفر 25'), findsAtLeast(1));
+    expect(find.text('31.00 ج.م'), findsAtLeast(1));
     expect(find.text('20 قرص'), findsAtLeast(1));
 
     // Card 3: C-Retard 500mg
@@ -122,8 +127,8 @@ void main() {
       find.text('فيتامين C ممتد المفعول لتعزيز المناعة اليومية'),
       findsOneWidget,
     );
-    expect(find.text('متوفر 12 علبة'), findsAtLeast(1));
-    expect(find.text('28 ج.م'), findsAtLeast(1));
+    expect(find.textContaining('متوفر 12'), findsAtLeast(1));
+    expect(find.text('28.00 ج.م'), findsAtLeast(1));
     expect(find.text('10 كبسولات'), findsAtLeast(1));
 
     // Card 4: Antinal 200mg
@@ -133,7 +138,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('متوفر 9 علب'), findsAtLeast(1));
-    expect(find.text('36 ج.م'), findsAtLeast(1));
+    expect(find.text('36.00 ج.م'), findsAtLeast(1));
     expect(find.text('24 كبسولة'), findsAtLeast(1));
 
     // 6. Verify Missing Medicine Help Banner:
@@ -154,8 +159,8 @@ void main() {
     expect(find.text('2'), findsOneWidget);
     // - Subtitle "الإجمالي الحالي:"
     expect(find.text('الإجمالي الحالي:'), findsOneWidget);
-    // - Total Price "76 ج.م" (Panadol 45 + Congestal 31 = 76)
-    expect(find.text('76 ج.م'), findsOneWidget);
+    // - Total Price "76.00 ج.م" (Panadol 45 + Congestal 31 = 76)
+    expect(find.text('76.00 ج.م'), findsOneWidget);
     // - Button "عرض السلة وإتمام الطلب"
     expect(find.text('عرض السلة وإتمام الطلب'), findsOneWidget);
 
@@ -188,6 +193,7 @@ void main() {
           locale: const Locale('ar'),
           supportedLocales: const [Locale('ar'), Locale('en')],
           localizationsDelegates: const [
+            AppLocalizations.delegate,
             GlobalMaterialLocalizations.delegate,
             GlobalWidgetsLocalizations.delegate,
             GlobalCupertinoLocalizations.delegate,
@@ -249,6 +255,14 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
+          locale: const Locale('ar'),
+          supportedLocales: const [Locale('ar'), Locale('en')],
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
           home: Scaffold(
             body: MedicineCardWidget(
               item: outOfStockItem,
@@ -269,6 +283,18 @@ void main() {
   );
 }
 
-MedicineApiService _localMedicineApiService() => MedicineApiService(
-  client: MockClient((_) async => http.Response('[]', 200)),
-);
+MedicineApiService _localMedicineApiService() {
+  final catalog = generate120Medicines()
+      .map(
+        (item) => {
+          'commercial_name_en': '${item.name} ${item.unitDescription}',
+          'price_egp': item.price,
+        },
+      )
+      .toList();
+  return MedicineApiService(
+    client: MockClient(
+      (_) async => http.Response.bytes(utf8.encode(jsonEncode(catalog)), 200),
+    ),
+  );
+}

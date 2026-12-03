@@ -18,6 +18,7 @@ import 'package:depi_final_project/features/customer/orders/presentation/screens
 import 'package:depi_final_project/features/customer/orders/presentation/screens/order_tracking_screen.dart';
 import 'package:depi_final_project/features/customer/shared/customer_auth_helper.dart';
 import 'package:depi_final_project/features/customer/shared/widgets/customer_bottom_nav_bar.dart';
+import 'package:depi_final_project/l10n/generated/app_localizations.dart';
 
 class CustomerCartScreen extends StatefulWidget {
   static const double defaultDeliveryFeePerPharmacy = 15.0;
@@ -59,6 +60,7 @@ class _CustomerCartScreenState extends State<CustomerCartScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final authCubit = CustomerAuthHelper.maybeWatch(context);
     final requiresAuth = authCubit != null && !authCubit.isAuthenticated;
 
@@ -66,7 +68,7 @@ class _CustomerCartScreenState extends State<CustomerCartScreen> {
       backgroundColor: AppColors.background,
       bottomNavigationBar: const CustomerBottomNavBar(currentIndex: 1),
       appBar: AppBar(
-        title: const Text('سلة المشتريات والدفع'),
+        title: Text(l10n.cartTitle),
         actions: [
           BlocBuilder<CustomerCartCubit, CustomerCartState>(
             builder: (context, cartState) {
@@ -109,10 +111,17 @@ class _CustomerCartScreenState extends State<CustomerCartScreen> {
       body: BlocConsumer<CustomerCartCubit, CustomerCartState>(
         listener: (context, cartState) {
           final error = cartState.priceRefreshError;
+          final persistenceError = cartState.cartPersistenceError;
           if (error != null) {
             AppFeedback.showSnackBar(
               context,
               error,
+              type: FeedbackType.error,
+            );
+          } else if (persistenceError != null) {
+            AppFeedback.showSnackBar(
+              context,
+              persistenceError,
               type: FeedbackType.error,
             );
           }
@@ -154,6 +163,24 @@ class _CustomerCartScreenState extends State<CustomerCartScreen> {
 
               return Column(
                 children: [
+                if (cartState.hasUnavailableSelectedItems)
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 12),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFFF7ED),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0xFFFED7AA)),
+                    ),
+                    child: Text(
+                      l10n.selectedItemUnavailable,
+                      style: TextStyle(
+                        color: Color(0xFF9A3412),
+                        fontWeight: FontWeight.w600,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
                   Expanded(
                     child: SingleChildScrollView(
                       padding: const EdgeInsets.all(16),
@@ -315,8 +342,12 @@ class _CustomerCartScreenState extends State<CustomerCartScreen> {
                             ? 'سجّل الدخول لإتمام الطلب'
                             : selectedCount == 0
                             ? 'يرجى تحديد صيدلية واحدة على الأقل'
-                            : 'تأكيد وإرسال الطلب (${totalWithDelivery.toStringAsFixed(0)} ج.م)',
-                        onPressed: !requiresAuth && selectedCount == 0
+                            : l10n.checkoutTotal(
+                                '${totalWithDelivery.toStringAsFixed(2)} ${l10n.currency}',
+                              ),
+                        onPressed: !requiresAuth &&
+                                (selectedCount == 0 ||
+                                    cartState.hasUnavailableSelectedItems)
                             ? null
                             : () => _submitOrders(context),
                       ),
@@ -348,6 +379,14 @@ class _CustomerCartScreenState extends State<CustomerCartScreen> {
       );
     }
     final cartCubit = context.read<CustomerCartCubit>();
+    if (cartCubit.state.hasUnavailableSelectedItems) {
+      AppFeedback.showSnackBar(
+        context,
+        'تعذر تأكيد الطلب لأن توفر أو سعر أحد الأصناف المحددة غير مؤكد.',
+        type: FeedbackType.error,
+      );
+      return;
+    }
     final groups = cartCubit.state.pharmacyGroups
         .where((g) => g.isSelected)
         .toList();

@@ -6,6 +6,7 @@ import 'package:depi_final_project/core/theme/app_colors.dart';
 import 'package:depi_final_project/core/theme/app_styles.dart';
 import 'package:depi_final_project/core/widgets/dialogs/app_dialogs.dart';
 import 'package:depi_final_project/core/widgets/feedback/app_feedback.dart';
+import 'package:depi_final_project/core/utils/localized_currency.dart';
 import 'package:depi_final_project/features/customer/cart/logic/cubits/customer_cart_cubit.dart';
 import 'package:depi_final_project/features/customer/cart/presentation/screens/customer_cart_screen.dart';
 import 'package:depi_final_project/features/customer/orders/data/models/order_display_helpers.dart';
@@ -32,7 +33,9 @@ class OrderTrackingScreen extends StatelessWidget {
       backgroundColor: AppColors.background,
       bottomNavigationBar: const CustomerBottomNavBar(currentIndex: 2),
       appBar: AppBar(
-        title: Text('تتبع الطلب ${OrderDisplayHelpers.shortOrderCode(orderId)}'),
+        title: Text(
+          'تتبع الطلب ${OrderDisplayHelpers.shortOrderCode(orderId)}',
+        ),
       ),
       body: StreamBuilder<OrderModel?>(
         initialData: initialOrder,
@@ -179,23 +182,23 @@ class OrderTrackingScreen extends StatelessWidget {
                                           order.items[i].medicineName,
                                           style: AppTextStyles.labelLarge
                                               .copyWith(
-                                            fontWeight: FontWeight.bold,
-                                            fontSize: 13.5,
-                                          ),
+                                                fontWeight: FontWeight.bold,
+                                                fontSize: 13.5,
+                                              ),
                                         ),
                                         Text(
-                                          '${order.items[i].strength} • ${order.items[i].unitPrice.toStringAsFixed(0)} ج.م × ${order.items[i].quantity}',
+                                          '${order.items[i].strength} • ${context.formatEgp(order.items[i].unitPrice)} × ${order.items[i].quantity}',
                                           style: AppTextStyles.bodySmall
                                               .copyWith(
-                                            color: const Color(0xFF64748B),
-                                            fontSize: 11.5,
-                                          ),
+                                                color: const Color(0xFF64748B),
+                                                fontSize: 11.5,
+                                              ),
                                         ),
                                       ],
                                     ),
                                   ),
                                   Text(
-                                    '${order.items[i].subtotal.toStringAsFixed(0)} ج.م',
+                                    context.formatEgp(order.items[i].subtotal),
                                     style: AppTextStyles.labelLarge.copyWith(
                                       color: AppColors.primary,
                                       fontWeight: FontWeight.bold,
@@ -283,13 +286,12 @@ class OrderTrackingScreen extends StatelessWidget {
                           children: [
                             _CostRow(
                               label: 'مجموع الأدوية',
-                              value: '${subtotal.toStringAsFixed(0)} ج.م',
+                              value: context.formatEgp(subtotal),
                             ),
                             const SizedBox(height: 6),
                             _CostRow(
                               label: 'رسوم التوصيل',
-                              value:
-                                  '${order.deliveryFee.toStringAsFixed(0)} ج.م',
+                              value: context.formatEgp(order.deliveryFee),
                             ),
                             const SizedBox(height: 6),
                             _CostRow(
@@ -325,7 +327,7 @@ class OrderTrackingScreen extends StatelessWidget {
                                 ),
                                 const SizedBox(width: 8),
                                 Text(
-                                  '${finalTotal.toStringAsFixed(0)} ج.م',
+                                  context.formatEgp(finalTotal),
                                   style: AppTextStyles.headlineSmall.copyWith(
                                     color: AppColors.primary,
                                     fontWeight: FontWeight.w800,
@@ -403,10 +405,10 @@ class OrderTrackingScreen extends StatelessWidget {
                                           await DialogHelper.showConfirmation(
                                             context,
                                             title: 'طلب إرجاع واسترداد',
-                                            message:
-                                                'هل تريد تقديم طلب إرجاع واسترداد قيمة هذا الطلب؟',
+                                            message: 'هل تريد تقديم طلب إرجاع واسترداد قيمة هذا الطلب؟',
                                           );
-                                      if (confirmed == true && context.mounted) {
+                                      if (confirmed == true &&
+                                          context.mounted) {
                                         final ok = await ordersCubit
                                             .requestReturn(
                                               order.id,
@@ -442,13 +444,12 @@ class OrderTrackingScreen extends StatelessWidget {
                                 width: double.infinity,
                                 height: 48,
                                 child: ElevatedButton.icon(
-                                  onPressed: () {
-                                    final cartCubit =
-                                        context.read<CustomerCartCubit>();
-                                    final added = ordersCubit.reorderToCart(
-                                      order,
-                                      cartCubit,
-                                    );
+                                  onPressed: () async {
+                                    final cartCubit = context
+                                        .read<CustomerCartCubit>();
+                                    final added = await ordersCubit
+                                        .reorderToCart(order, cartCubit);
+                                    if (!context.mounted) return;
                                     if (added > 0) {
                                       AppFeedback.showSnackBar(
                                         context,
@@ -516,9 +517,7 @@ class _CostRow extends StatelessWidget {
         const SizedBox(width: 8),
         Text(
           value,
-          style: AppTextStyles.labelLarge.copyWith(
-            fontWeight: FontWeight.w600,
-          ),
+          style: AppTextStyles.labelLarge.copyWith(fontWeight: FontWeight.w600),
         ),
       ],
     );

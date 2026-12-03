@@ -1,8 +1,49 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:depi_final_project/features/customer/cart/data/repositories/customer_cart_repository.dart';
+import 'package:depi_final_project/features/customer/pharmacy_details/data/models/cart_item_model.dart';
 import 'package:depi_final_project/features/customer/cart/logic/cubits/customer_cart_cubit.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/data/models/pharmacy_detail_model.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/data/models/pharmacy_inventory_item_model.dart';
 import 'package:depi_final_project/features/customer/pharmacy_search/data/repositories/firebase_pharmacy_search_repository.dart';
+import 'package:depi_final_project/features/customer/shared/services/medicine_api_service.dart';
+
+class MemoryCartRepository extends CustomerCartRepository {
+  PersistedCartData data = const PersistedCartData();
+  Map<String, PharmacyInventoryItemModel>? liveInventory;
+  int writes = 0;
+
+  @override
+  Future<PersistedCartData> loadCart(String userId) async => data;
+
+  @override
+  Future<Map<String, PharmacyInventoryItemModel>> refreshInventoryItems(
+    Iterable<CartItemModel> items,
+  ) async =>
+      liveInventory ??
+      {for (final cartItem in items) cartItem.item.id: cartItem.item};
+
+  @override
+  Future<void> saveCart({
+    required String userId,
+    required Map<String, CartItemModel> items,
+    required Set<String> selectedPharmacyIds,
+  }) async {
+    writes++;
+    data = PersistedCartData(
+      items: Map.of(items),
+      selectedPharmacyIds: Set.of(selectedPharmacyIds),
+    );
+  }
+}
+
+class FixedPriceMedicineApiService extends MedicineApiService {
+  @override
+  Future<List<PharmacyInventoryItemModel>> applyOfficialPrices(
+    Iterable<PharmacyInventoryItemModel> items,
+  ) async => items
+      .map((item) => item.copyWith(price: 12.5, priceVerified: true))
+      .toList();
+}
 
 void main() {
   late CustomerCartCubit cartCubit;
@@ -115,6 +156,88 @@ void main() {
     final added = cartCubit.addToCart(outOfStockFrom19011, pharmacy19011);
     expect(added, false);
     expect(cartCubit.state.isEmpty, true);
+  });
+
+  test('cart quantity is bounded by stock and mutations persist', () async {
+    final memoryRepository = MemoryCartRepository();
+    final persistedCubit = CustomerCartCubit(repository: memoryRepository);
+    await persistedCubit.syncWithCustomer('customer_1');
+    final medicine = PharmacyInventoryItemModel(
+      id: 'bounded_inventory',
+      pharmacyId: pharmacyAlNour.id,
+      medicineId: 'bounded_medicine',
+      name: 'Bounded medicine',
+      genericName: 'Ingredient',
+      description: 'Test',
+      category: 'Test',
+      price: 64.5,
+      quantity: 2,
+      unitDescription: '2 tablets',
+      isAvailable: true,
+      publicVisible: true,
+      updatedAt: DateTime.now(),
+    );
+
+    expect(persistedCubit.addToCart(medicine, pharmacyAlNour), true);
+    final cartKey = '${pharmacyAlNour.id}_${medicine.id}';
+    persistedCubit.incrementQuantity(cartKey);
+    persistedCubit.incrementQuantity(cartKey);
+    expect(persistedCubit.state.items[cartKey]!.quantity, 2);
+
+    persistedCubit.decrementQuantity(cartKey);
+    expect(memoryRepository.data.items[cartKey]!.quantity, 1);
+    persistedCubit.removeFromCart(cartKey);
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+
+    expect(persistedCubit.state.isEmpty, true);
+    expect(memoryRepository.data.items, isEmpty);
+    expect(memoryRepository.writes, greaterThanOrEqualTo(4));
+    await persistedCubit.close();
+  });
+
+  test('restoring cart refreshes live inventory before allowing checkout', () async {
+    final repository = MemoryCartRepository();
+    final item = PharmacyInventoryItemModel(
+      id: 'inventory_now_empty',
+      pharmacyId: pharmacyAlNour.id,
+      medicineId: 'medicine_now_empty',
+      name: 'Medicine',
+      genericName: 'Ingredient',
+      description: 'Test',
+      category: 'Test',
+      price: 10,
+      quantity: 3,
+      unitDescription: '10 tablets',
+      isAvailable: true,
+      publicVisible: true,
+      updatedAt: DateTime.now(),
+    );
+    final key = '${pharmacyAlNour.id}_${item.id}';
+    final cartItem = CartItemModel(
+      item: item,
+      quantity: 1,
+      pharmacyId: pharmacyAlNour.id,
+      pharmacyName: pharmacyAlNour.name,
+      pharmacy: pharmacyAlNour,
+    );
+    repository.data = PersistedCartData(
+      items: {key: cartItem},
+      selectedPharmacyIds: {pharmacyAlNour.id},
+    );
+    repository.liveInventory = {
+      item.id: item.copyWith(quantity: 0, isAvailable: false),
+    };
+
+    final cubit = CustomerCartCubit(
+      repository: repository,
+      medicineApiService: FixedPriceMedicineApiService(),
+    );
+    await cubit.syncWithCustomer('customer_1');
+
+    expect(cubit.state.items[key]!.item.quantity, 0);
+    expect(cubit.state.items[key]!.item.price, 12.5);
+    expect(cubit.state.hasUnavailableSelectedItems, isTrue);
+    await cubit.close();
   });
 
   test('selective checkout: select only one pharmacy or multiple or all', () {
