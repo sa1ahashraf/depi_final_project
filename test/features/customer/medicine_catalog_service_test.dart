@@ -151,4 +151,40 @@ void main() {
       expect(catalog.any((item) => item.name == 'Amoxil 500 mg'), isTrue);
     },
   );
+
+  test(
+    'matches prices in a large catalog without quadratic scanning',
+    () async {
+      const medicineCount = 3000;
+      final largeDatabase = List.generate(
+        medicineCount,
+        (index) => {
+          'commercial_name_en':
+              'BRAND${index.toString().padLeft(5, '0')} MEDICINE 20 MG',
+          'drug_class': 'GENERAL',
+          'route': 'ORAL.SOLID',
+          'price_egp': index + 1,
+        },
+      );
+      final client = MockClient((request) async {
+        if (request.url.toString() == MedicineApiService.endpointUrl) {
+          return http.Response.bytes(
+            utf8.encode(jsonEncode(largeDatabase)),
+            200,
+          );
+        }
+        return http.Response('', 404);
+      });
+      final service = MedicineApiService(client: client);
+      final stopwatch = Stopwatch()..start();
+
+      final catalog = await service.loadUnifiedCatalog();
+
+      stopwatch.stop();
+      expect(catalog, hasLength(medicineCount + 12));
+      expect(catalog.first.price, 1);
+      expect(catalog[medicineCount - 1].price, medicineCount);
+      expect(stopwatch.elapsed, lessThan(const Duration(seconds: 10)));
+    },
+  );
 }

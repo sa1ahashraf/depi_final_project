@@ -27,6 +27,8 @@ class MedicineApiService {
   final String? _firebaseJsonUrlOverride;
   Future<List<Map<String, dynamic>>>? _databaseRequest;
   Future<List<Map<String, dynamic>>>? _firebaseDatabaseRequest;
+  _OfficialPriceIndex? _officialPriceIndex;
+  Future<_OfficialPriceIndex>? _officialPriceIndexRequest;
 
   MedicineApiService({http.Client? client, String? firebaseJsonUrl})
     : _client = client ?? http.Client(),
@@ -57,10 +59,14 @@ class MedicineApiService {
     String? pharmacyId,
     Iterable<PharmacyInventoryItemModel> firestoreInventory = const [],
   }) async {
-    final database = await _loadDatabase();
-    final firebaseRecords = await _loadFirebaseDatabase();
+    final databaseRequest = _loadDatabase();
+    final firebaseRequest = _loadFirebaseDatabase();
+    final database = await databaseRequest;
+    final firebaseRecords = await firebaseRequest;
+    final priceIndex = await _getOfficialPriceIndex(database);
     final firebaseItems = <PharmacyInventoryItemModel>[];
     for (var index = 0; index < firebaseRecords.length; index++) {
+      await _yieldToWeb(index);
       final item = _firebaseItem(firebaseRecords[index], index);
       if (item != null &&
           (pharmacyId == null ||
@@ -71,55 +77,88 @@ class MedicineApiService {
     }
 
     final inventoryByKey = <String, PharmacyInventoryItemModel>{};
-    for (final item in [...firestoreInventory, ...firebaseItems]) {
+    final inventoryCandidates = [...firestoreInventory, ...firebaseItems];
+    for (var index = 0; index < inventoryCandidates.length; index++) {
+      await _yieldToWeb(index);
+      final item = inventoryCandidates[index];
       if (!item.stockVerified || item.pharmacyId.isEmpty) continue;
-      final key = '${item.pharmacyId}|${_medicineIdentity(item)}';
+      final identity = _medicineIdentity(item);
+      if (identity.isEmpty) continue;
+      final key = '${item.pharmacyId}|$identity';
       inventoryByKey.putIfAbsent(key, () => item);
     }
 
     final inventoryItems = inventoryByKey.values.toList(growable: false);
     final stockedIdentities = inventoryItems.map(_medicineIdentity).toSet();
     final catalogByIdentity = <String, PharmacyInventoryItemModel>{};
-    final catalogItems = <PharmacyInventoryItemModel>[
-      ...firebaseItems.where((item) => !item.stockVerified),
-      for (var index = 0; index < database.length; index++)
-        _apiItem(database[index], index, pharmacyId),
-      ..._supplementalItems(pharmacyId),
-    ];
-
-    for (final item in catalogItems) {
+    var index = 0;
+    for (final item in firebaseItems.where((item) => !item.stockVerified)) {
+      await _yieldToWeb(index);
       final identity = _medicineIdentity(item);
-      if (identity.isEmpty || stockedIdentities.contains(identity)) continue;
-      catalogByIdentity.putIfAbsent(identity, () => item);
+      if (identity.isNotEmpty && !stockedIdentities.contains(identity)) {
+        catalogByIdentity.putIfAbsent(identity, () => item);
+      }
+      index++;
+    }
+    for (
+      var databaseIndex = 0;
+      databaseIndex < database.length;
+      databaseIndex++
+    ) {
+      await _yieldToWeb(index);
+      final item = _apiItem(database[databaseIndex], databaseIndex, pharmacyId);
+      final identity = _medicineIdentity(item);
+      if (identity.isNotEmpty && !stockedIdentities.contains(identity)) {
+        catalogByIdentity.putIfAbsent(identity, () => item);
+      }
+      index++;
+    }
+    for (final item in _supplementalItems(pharmacyId)) {
+      final identity = _medicineIdentity(item);
+      if (identity.isNotEmpty && !stockedIdentities.contains(identity)) {
+        catalogByIdentity.putIfAbsent(identity, () => item);
+      }
     }
 
     final merged = [...inventoryItems, ...catalogByIdentity.values];
-    return merged
-        .map((item) {
-          final price = _findOfficialPrice(item, database);
-          return item.copyWith(
-            price: price ?? 0,
-            priceVerified: price != null,
-            updatedAt: DateTime.now(),
-          );
-        })
-        .toList(growable: false);
+    final now = DateTime.now();
+    final pricedItems = <PharmacyInventoryItemModel>[];
+    for (var itemIndex = 0; itemIndex < merged.length; itemIndex++) {
+      await _yieldToWeb(itemIndex);
+      final item = merged[itemIndex];
+      final price = priceIndex.find(item);
+      pricedItems.add(
+        item.copyWith(
+          price: price ?? 0,
+          priceVerified: price != null,
+          updatedAt: now,
+        ),
+      );
+    }
+    return pricedItems;
   }
 
   Future<List<PharmacyInventoryItemModel>> applyOfficialPrices(
     Iterable<PharmacyInventoryItemModel> items,
   ) async {
     final database = await _loadDatabase();
-    return items
-        .map((item) {
-          final price = _findOfficialPrice(item, database);
-          return item.copyWith(
-            price: price ?? 0,
-            priceVerified: price != null,
-            updatedAt: DateTime.now(),
-          );
-        })
-        .toList(growable: false);
+    final priceIndex = await _getOfficialPriceIndex(database);
+    final itemList = items.toList(growable: false);
+    final now = DateTime.now();
+    final pricedItems = <PharmacyInventoryItemModel>[];
+    for (var index = 0; index < itemList.length; index++) {
+      await _yieldToWeb(index);
+      final item = itemList[index];
+      final price = priceIndex.find(item);
+      pricedItems.add(
+        item.copyWith(
+          price: price ?? 0,
+          priceVerified: price != null,
+          updatedAt: now,
+        ),
+      );
+    }
+    return pricedItems;
   }
 
   Future<List<Map<String, dynamic>>> _loadFirebaseDatabase() async {
@@ -208,6 +247,25 @@ class MedicineApiService {
         _databaseRequest = null;
       }
       rethrow;
+    }
+  }
+
+  Future<_OfficialPriceIndex> _getOfficialPriceIndex(
+    List<Map<String, dynamic>> database,
+  ) async {
+    final cached = _officialPriceIndex;
+    if (cached != null) return cached;
+
+    final request = _officialPriceIndexRequest ??=
+        _OfficialPriceIndex.fromDatabase(database);
+    try {
+      final index = await request;
+      _officialPriceIndex = index;
+      return index;
+    } finally {
+      if (identical(_officialPriceIndexRequest, request)) {
+        _officialPriceIndexRequest = null;
+      }
     }
   }
 
@@ -512,56 +570,6 @@ class MedicineApiService {
     },
   ];
 
-  static double? _findOfficialPrice(
-    PharmacyInventoryItemModel item,
-    List<Map<String, dynamic>> database,
-  ) {
-    final itemNameTokens = _nameTokens(item.name);
-    final itemNumbers = _numberTokens('${item.name} ${item.unitDescription}');
-    if (itemNameTokens.isEmpty && itemNumbers.isEmpty) return null;
-    final candidates = <({double price, int nameLength})>[];
-
-    for (final entry in database) {
-      final rawPrice = entry['price_egp'];
-      final price = rawPrice is num
-          ? rawPrice.toDouble()
-          : double.tryParse(rawPrice?.toString() ?? '');
-      if (price == null || price <= 0) continue;
-
-      final names = [
-        _readText(entry, 'commercial_name_en'),
-        _readText(entry, 'commercial_name_ar'),
-      ].where((name) => name.isNotEmpty);
-      final matchingNameLengths = <int>[];
-      for (final name in names) {
-        final tokens = _nameTokens(name);
-        final numbers = _numberTokens(name);
-        if (itemNameTokens.every(tokens.contains) &&
-            itemNumbers.every(numbers.contains)) {
-          matchingNameLengths.add(tokens.length);
-        }
-      }
-      if (matchingNameLengths.isNotEmpty) {
-        candidates.add((
-          price: price,
-          nameLength: matchingNameLengths.reduce(
-            (left, right) => left < right ? left : right,
-          ),
-        ));
-      }
-    }
-
-    if (candidates.isEmpty) return null;
-    final shortestName = candidates
-        .map((candidate) => candidate.nameLength)
-        .reduce((left, right) => left < right ? left : right);
-    final bestCandidates = candidates
-        .where((candidate) => candidate.nameLength == shortestName)
-        .toList();
-    final prices = bestCandidates.map((candidate) => candidate.price).toSet();
-    return prices.length == 1 ? prices.single : null;
-  }
-
   static Set<String> _nameTokens(String value) {
     const ignoredTokens = {
       'MG',
@@ -777,5 +785,118 @@ class MedicineApiService {
       default:
         return route.isEmpty ? 'عبوة' : route;
     }
+  }
+}
+
+class _OfficialPriceIndex {
+  final Map<String, List<_OfficialPriceCandidate>> _byNameToken;
+  final Map<String, List<_OfficialPriceCandidate>> _byNumberToken;
+
+  const _OfficialPriceIndex(this._byNameToken, this._byNumberToken);
+
+  static Future<_OfficialPriceIndex> fromDatabase(
+    List<Map<String, dynamic>> database,
+  ) async {
+    final byNameToken = <String, List<_OfficialPriceCandidate>>{};
+    final byNumberToken = <String, List<_OfficialPriceCandidate>>{};
+
+    for (var index = 0; index < database.length; index++) {
+      await _yieldToWeb(index);
+      final entry = database[index];
+      final rawPrice = entry['price_egp'];
+      final price = rawPrice is num
+          ? rawPrice.toDouble()
+          : double.tryParse(rawPrice?.toString() ?? '');
+
+      if (price != null && price > 0) {
+        for (final name in [
+          MedicineApiService._readText(entry, 'commercial_name_en'),
+          MedicineApiService._readText(entry, 'commercial_name_ar'),
+        ]) {
+          if (name.isEmpty) continue;
+          final nameTokens = MedicineApiService._nameTokens(name);
+          final numberTokens = MedicineApiService._numberTokens(name);
+          if (nameTokens.isEmpty && numberTokens.isEmpty) continue;
+
+          final candidate = _OfficialPriceCandidate(
+            price: price,
+            nameTokens: nameTokens,
+            numberTokens: numberTokens,
+            nameLength: nameTokens.length,
+          );
+          for (final token in nameTokens) {
+            byNameToken.putIfAbsent(token, () => []).add(candidate);
+          }
+          for (final token in numberTokens) {
+            byNumberToken.putIfAbsent(token, () => []).add(candidate);
+          }
+        }
+      }
+      await _yieldToWeb(index);
+    }
+
+    return _OfficialPriceIndex(byNameToken, byNumberToken);
+  }
+
+  double? find(PharmacyInventoryItemModel item) {
+    final itemNameTokens = MedicineApiService._nameTokens(item.name);
+    final itemNumbers = MedicineApiService._numberTokens(
+      '${item.name} ${item.unitDescription}',
+    );
+    if (itemNameTokens.isEmpty && itemNumbers.isEmpty) return null;
+
+    final candidateLists = <List<_OfficialPriceCandidate>>[];
+    for (final token in itemNameTokens) {
+      final candidates = _byNameToken[token];
+      if (candidates == null) return null;
+      candidateLists.add(candidates);
+    }
+    for (final token in itemNumbers) {
+      final candidates = _byNumberToken[token];
+      if (candidates == null) return null;
+      candidateLists.add(candidates);
+    }
+    candidateLists.sort((left, right) => left.length.compareTo(right.length));
+
+    int? shortestNameLength;
+    final prices = <double>{};
+    for (final candidate in candidateLists.first) {
+      if (!itemNameTokens.every(candidate.nameTokens.contains) ||
+          !itemNumbers.every(candidate.numberTokens.contains)) {
+        continue;
+      }
+
+      if (shortestNameLength == null ||
+          candidate.nameLength < shortestNameLength) {
+        shortestNameLength = candidate.nameLength;
+        prices
+          ..clear()
+          ..add(candidate.price);
+      } else if (candidate.nameLength == shortestNameLength) {
+        prices.add(candidate.price);
+      }
+    }
+
+    return prices.length == 1 ? prices.single : null;
+  }
+}
+
+class _OfficialPriceCandidate {
+  final double price;
+  final Set<String> nameTokens;
+  final Set<String> numberTokens;
+  final int nameLength;
+
+  const _OfficialPriceCandidate({
+    required this.price,
+    required this.nameTokens,
+    required this.numberTokens,
+    required this.nameLength,
+  });
+}
+
+Future<void> _yieldToWeb(int index) async {
+  if (kIsWeb && index > 0 && index % 256 == 0) {
+    await Future<void>.delayed(Duration.zero);
   }
 }
