@@ -5,13 +5,12 @@ import 'package:depi_final_project/core/theme/app_styles.dart';
 import 'package:depi_final_project/core/widgets/buttons/primary_button.dart';
 import 'package:depi_final_project/core/widgets/dialogs/app_dialogs.dart';
 import 'package:depi_final_project/core/widgets/feedback/app_feedback.dart';
-import 'package:depi_final_project/features/customer/cart/data/services/paymob_service.dart';
 import 'package:depi_final_project/features/customer/cart/logic/cubits/customer_cart_cubit.dart';
 import 'package:depi_final_project/features/customer/cart/logic/cubits/customer_cart_state.dart';
 import 'package:depi_final_project/features/customer/cart/presentation/widgets/cart_pharmacy_group_card.dart';
 import 'package:depi_final_project/features/customer/cart/presentation/widgets/checkout_summary_card.dart';
 import 'package:depi_final_project/features/customer/cart/presentation/widgets/delivery_address_section.dart';
-import 'package:depi_final_project/features/customer/cart/presentation/widgets/payment_gateway_sheet.dart';
+import 'package:depi_final_project/features/customer/orders/data/services/customer_order_service.dart';
 import 'package:depi_final_project/features/customer/orders/logic/cubits/customer_orders_cubit.dart';
 import 'package:depi_final_project/features/customer/orders/logic/cubits/customer_orders_state.dart';
 import 'package:depi_final_project/features/customer/orders/presentation/screens/customer_orders_screen.dart';
@@ -21,18 +20,18 @@ import 'package:depi_final_project/features/customer/shared/widgets/customer_bot
 import 'package:depi_final_project/l10n/generated/app_localizations.dart';
 
 class CustomerCartScreen extends StatefulWidget {
-  static const double defaultDeliveryFeePerPharmacy = 15.0;
+  static const double defaultDeliveryFeePerPharmacy =
+      CustomerOrderService.defaultDeliveryFeePerPharmacy;
 
-  final PaymobService? paymentService;
+  final CustomerOrderService? orderService;
 
-  const CustomerCartScreen({super.key, this.paymentService});
+  const CustomerCartScreen({super.key, this.orderService});
 
   @override
   State<CustomerCartScreen> createState() => _CustomerCartScreenState();
 }
 
 class _CustomerCartScreenState extends State<CustomerCartScreen> {
-  String _selectedPaymentMethod = CheckoutSummaryCard.paymentOptions.first;
   bool _isSubmitting = false;
 
   @override
@@ -98,9 +97,7 @@ class _CustomerCartScreenState extends State<CustomerCartScreen> {
                 return;
               }
               Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const CustomerOrdersScreen(),
-                ),
+                MaterialPageRoute(builder: (_) => const CustomerOrdersScreen()),
               );
             },
             icon: const Icon(Icons.receipt_long_outlined),
@@ -113,11 +110,7 @@ class _CustomerCartScreenState extends State<CustomerCartScreen> {
           final error = cartState.priceRefreshError;
           final persistenceError = cartState.cartPersistenceError;
           if (error != null) {
-            AppFeedback.showSnackBar(
-              context,
-              error,
-              type: FeedbackType.error,
-            );
+            AppFeedback.showSnackBar(context, error, type: FeedbackType.error);
           } else if (persistenceError != null) {
             AppFeedback.showSnackBar(
               context,
@@ -131,9 +124,7 @@ class _CustomerCartScreenState extends State<CustomerCartScreen> {
             return _EmptyCartView(
               onBrowsePressed: () => Navigator.of(context).maybePop(),
               onOrdersPressed: () => Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const CustomerOrdersScreen(),
-                ),
+                MaterialPageRoute(builder: (_) => const CustomerOrdersScreen()),
               ),
             );
           }
@@ -143,7 +134,8 @@ class _CustomerCartScreenState extends State<CustomerCartScreen> {
           final selectedCount = selectedGroups.length;
           final totalWithDelivery =
               cartState.selectedTotal +
-              (selectedCount * CustomerCartScreen.defaultDeliveryFeePerPharmacy);
+              (selectedCount *
+                  CustomerCartScreen.defaultDeliveryFeePerPharmacy);
 
           return BlocConsumer<CustomerOrdersCubit, CustomerOrdersState>(
             listener: (context, ordersState) {
@@ -163,24 +155,24 @@ class _CustomerCartScreenState extends State<CustomerCartScreen> {
 
               return Column(
                 children: [
-                if (cartState.hasUnavailableSelectedItems)
-                  Container(
-                    margin: const EdgeInsets.only(bottom: 12),
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFFF7ED),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: const Color(0xFFFED7AA)),
-                    ),
-                    child: Text(
-                      l10n.selectedItemUnavailable,
-                      style: TextStyle(
-                        color: Color(0xFF9A3412),
-                        fontWeight: FontWeight.w600,
-                        fontSize: 12,
+                  if (cartState.hasUnavailableSelectedItems)
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 12),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFFF7ED),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFFFED7AA)),
+                      ),
+                      child: Text(
+                        l10n.selectedItemUnavailable,
+                        style: TextStyle(
+                          color: Color(0xFF9A3412),
+                          fontWeight: FontWeight.w600,
+                          fontSize: 12,
+                        ),
                       ),
                     ),
-                  ),
                   Expanded(
                     child: SingleChildScrollView(
                       padding: const EdgeInsets.all(16),
@@ -203,8 +195,8 @@ class _CustomerCartScreenState extends State<CustomerCartScreen> {
                                   ),
                                   TextButton.icon(
                                     onPressed: () {
-                                      final cubit =
-                                          context.read<CustomerCartCubit>();
+                                      final cubit = context
+                                          .read<CustomerCartCubit>();
                                       if (cartState.isAllSelected) {
                                         cubit.deselectAllPharmacies();
                                       } else {
@@ -231,8 +223,8 @@ class _CustomerCartScreenState extends State<CustomerCartScreen> {
                           ...groups.map((group) {
                             return CartPharmacyGroupCard(
                               group: group,
-                              deliveryFee:
-                                  CustomerCartScreen.defaultDeliveryFeePerPharmacy,
+                              deliveryFee: CustomerCartScreen
+                                  .defaultDeliveryFeePerPharmacy,
                               onToggleSelect: () => context
                                   .read<CustomerCartCubit>()
                                   .togglePharmacySelection(group.pharmacyId),
@@ -284,19 +276,20 @@ class _CustomerCartScreenState extends State<CustomerCartScreen> {
                             onSelectAddress: (addr) => context
                                 .read<CustomerOrdersCubit>()
                                 .selectAddress(addr),
-                            onAddAddress: ({
-                              required label,
-                              required addressLine,
-                              required phone,
-                            }) async {
-                              await context
-                                  .read<CustomerOrdersCubit>()
-                                  .addOrUpdateAddress(
-                                    label: label,
-                                    addressLine: addressLine,
-                                    phone: phone,
-                                  );
-                            },
+                            onAddAddress:
+                                ({
+                                  required label,
+                                  required addressLine,
+                                  required phone,
+                                }) async {
+                                  await context
+                                      .read<CustomerOrdersCubit>()
+                                      .addOrUpdateAddress(
+                                        label: label,
+                                        addressLine: addressLine,
+                                        phone: phone,
+                                      );
+                                },
                           ),
 
                           const SizedBox(height: 14),
@@ -304,13 +297,9 @@ class _CustomerCartScreenState extends State<CustomerCartScreen> {
                           // Summary & Payment Card
                           CheckoutSummaryCard(
                             itemsSubtotal: cartState.selectedTotal,
-                            deliveryFeePerPharmacy:
-                                CustomerCartScreen.defaultDeliveryFeePerPharmacy,
+                            deliveryFeePerPharmacy: CustomerCartScreen
+                                .defaultDeliveryFeePerPharmacy,
                             selectedPharmacyCount: selectedCount,
-                            selectedPaymentMethod: _selectedPaymentMethod,
-                            onPaymentMethodChanged: (method) => setState(
-                              () => _selectedPaymentMethod = method,
-                            ),
                           ),
 
                           const SizedBox(height: 20),
@@ -324,9 +313,7 @@ class _CustomerCartScreenState extends State<CustomerCartScreen> {
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
                     decoration: const BoxDecoration(
                       color: Colors.white,
-                      border: Border(
-                        top: BorderSide(color: Color(0xFFE2E8F0)),
-                      ),
+                      border: Border(top: BorderSide(color: Color(0xFFE2E8F0))),
                     ),
                     child: SafeArea(
                       top: false,
@@ -345,7 +332,8 @@ class _CustomerCartScreenState extends State<CustomerCartScreen> {
                             : l10n.checkoutTotal(
                                 '${totalWithDelivery.toStringAsFixed(2)} ${l10n.currency}',
                               ),
-                        onPressed: !requiresAuth &&
+                        onPressed:
+                            !requiresAuth &&
                                 (selectedCount == 0 ||
                                     cartState.hasUnavailableSelectedItems)
                             ? null
@@ -405,10 +393,7 @@ class _CustomerCartScreenState extends State<CustomerCartScreen> {
     final totalWithDelivery =
         cartCubit.state.selectedTotal +
         (groups.length * CustomerCartScreen.defaultDeliveryFeePerPharmacy);
-    final methodCode =
-        PaymentGatewaySheet.methodCodeForLabel(_selectedPaymentMethod);
-
-    final paymentService = widget.paymentService ?? PaymobService();
+    final orderService = widget.orderService ?? CustomerOrderService();
     final paymentItems = groups
         .expand(
           (group) => group.items.map(
@@ -416,7 +401,12 @@ class _CustomerCartScreenState extends State<CustomerCartScreen> {
               'inventoryId': cartItem.item.id,
               'medicineId': cartItem.item.medicineId,
               'pharmacyId': group.pharmacyId,
+              'medicineName': cartItem.item.name,
+              'strength': cartItem.item.unitDescription.isNotEmpty
+                  ? cartItem.item.unitDescription
+                  : cartItem.item.form.value,
               'quantity': cartItem.quantity,
+              'unitPrice': cartItem.item.price,
             },
           ),
         )
@@ -427,34 +417,13 @@ class _CustomerCartScreenState extends State<CustomerCartScreen> {
 
     setState(() => _isSubmitting = true);
     try {
-      List<String> orderIds;
-      if (methodCode == 'cash_on_delivery') {
-        orderIds = await paymentService.createCashOnDeliveryOrders(
-          expectedAmountCents: (totalWithDelivery * 100).round(),
-          items: paymentItems,
-          deliveryAddress: deliveryAddress,
-        );
-      } else {
-        final verification = await PaymentGatewaySheet.show(
-          context,
-          paymentOptionLabel: _selectedPaymentMethod,
-          amount: totalWithDelivery,
-          defaultPhone: authCubit?.currentUserPhone,
-          items: paymentItems,
-          deliveryAddress: deliveryAddress,
-          paymentService: paymentService,
-        );
-        if (!context.mounted) return;
-        if (verification == null || !verification.isPaid) {
-          AppFeedback.showSnackBar(
-            context,
-            'لم يؤكد الخادم الدفع، لم يتم إنشاء الطلب',
-            type: FeedbackType.error,
-          );
-          return;
-        }
-        orderIds = verification.orderIds;
-      }
+      final orderIds = await orderService.submitCashOnDeliveryRequests(
+        expectedAmountCents: (totalWithDelivery * 100).round(),
+        items: paymentItems,
+        deliveryAddress: deliveryAddress,
+        deliveryFeePerPharmacy:
+            CustomerCartScreen.defaultDeliveryFeePerPharmacy,
+      );
 
       if (orderIds.isEmpty) return;
       for (final group in groups) {
@@ -485,8 +454,8 @@ class _CustomerCartScreenState extends State<CustomerCartScreen> {
     AppFeedback.showSnackBar(
       context,
       count == 1
-          ? 'تم إرسال طلبك بنجاح! يمكنك متابعة حالته الآن'
-          : 'تم إرسال $count طلبات للصيدليات المحددة بنجاح!',
+          ? 'تم إرسال طلبك للصيدلية لمراجعة السعر والتوفر.'
+          : 'تم إرسال $count طلبات للصيدليات لمراجعة السعر والتوفر.',
       type: FeedbackType.success,
     );
 
@@ -498,9 +467,7 @@ class _CustomerCartScreenState extends State<CustomerCartScreen> {
       );
     } else {
       await Navigator.of(context).pushReplacement(
-        MaterialPageRoute(
-          builder: (_) => const CustomerOrdersScreen(),
-        ),
+        MaterialPageRoute(builder: (_) => const CustomerOrdersScreen()),
       );
     }
   }
@@ -575,11 +542,7 @@ class _AuthenticatedCustomerCard extends StatelessWidget {
   final String? email;
   final String? phone;
 
-  const _AuthenticatedCustomerCard({
-    this.name,
-    this.email,
-    this.phone,
-  });
+  const _AuthenticatedCustomerCard({this.name, this.email, this.phone});
 
   @override
   Widget build(BuildContext context) {
@@ -655,7 +618,11 @@ class _AuthenticatedCustomerCard extends StatelessWidget {
             child: const Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.verified_user_outlined, size: 13, color: Color(0xFF10B981)),
+                Icon(
+                  Icons.verified_user_outlined,
+                  size: 13,
+                  color: Color(0xFF10B981),
+                ),
                 SizedBox(width: 4),
                 Text(
                   'حساب موثق',

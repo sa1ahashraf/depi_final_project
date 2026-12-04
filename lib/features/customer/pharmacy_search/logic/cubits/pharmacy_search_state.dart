@@ -19,6 +19,8 @@ class PharmacySearchState {
   final double? userLatitude;
   final double? userLongitude;
   final String? errorMessage;
+  final bool isRequestingLocation;
+  final String? locationErrorCode;
 
   const PharmacySearchState({
     this.status = PharmacySearchStatus.initial,
@@ -39,6 +41,8 @@ class PharmacySearchState {
     this.userLatitude,
     this.userLongitude,
     this.errorMessage,
+    this.isRequestingLocation = false,
+    this.locationErrorCode,
   });
 
   PharmacySearchState copyWith({
@@ -53,8 +57,11 @@ class PharmacySearchState {
     double? userLatitude,
     double? userLongitude,
     String? errorMessage,
+    bool? isRequestingLocation,
+    String? locationErrorCode,
     bool clearErrorMessage = false,
     bool clearUserLocation = false,
+    bool clearLocationError = false,
   }) {
     return PharmacySearchState(
       status: status ?? this.status,
@@ -74,6 +81,10 @@ class PharmacySearchState {
       errorMessage: clearErrorMessage
           ? null
           : errorMessage ?? this.errorMessage,
+      isRequestingLocation: isRequestingLocation ?? this.isRequestingLocation,
+      locationErrorCode: clearLocationError
+          ? null
+          : locationErrorCode ?? this.locationErrorCode,
     );
   }
 }

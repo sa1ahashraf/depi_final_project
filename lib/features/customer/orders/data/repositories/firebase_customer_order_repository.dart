@@ -1,6 +1,8 @@
 import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:depi_final_project/core/constants/firestore_collections.dart';
 import 'package:depi_final_project/core/constants/firestore_fields.dart';
 import 'package:depi_final_project/core/enums/order_status.dart';
@@ -8,7 +10,8 @@ import 'package:depi_final_project/core/models/address_model.dart';
 import 'package:depi_final_project/core/models/order_item_model.dart';
 import 'package:depi_final_project/core/models/order_model.dart';
 import 'package:depi_final_project/features/customer/cart/data/models/cart_pharmacy_group.dart';
-import 'package:depi_final_project/features/customer/cart/data/services/paymob_service.dart';
+import 'package:depi_final_project/features/customer/orders/data/services/customer_order_service.dart';
+
 import 'customer_order_repository.dart';
 
 class FirebaseCustomerOrderRepository implements CustomerOrderRepository {
@@ -16,6 +19,7 @@ class FirebaseCustomerOrderRepository implements CustomerOrderRepository {
   final FirebaseAuth? _authOverride;
   final String? customerIdOverride;
   final bool enableFirestoreSync;
+  final CustomerOrderService? _orderServiceOverride;
   String? _authenticatedCustomerId;
 
   final List<OrderModel> _localOrders = [];
@@ -30,9 +34,11 @@ class FirebaseCustomerOrderRepository implements CustomerOrderRepository {
     FirebaseAuth? auth,
     this.customerIdOverride,
     this.enableFirestoreSync = true,
+    CustomerOrderService? orderService,
     bool seedDemoData = true,
   }) : _firestoreOverride = firestore,
-       _authOverride = auth {
+       _authOverride = auth,
+       _orderServiceOverride = orderService {
     if (seedDemoData) {
       _seedInitialDemoData();
     }
@@ -40,8 +46,9 @@ class FirebaseCustomerOrderRepository implements CustomerOrderRepository {
 
   @override
   void setAuthenticatedCustomerId(String? customerId) {
-    final normalized =
-        (customerId != null && customerId.isNotEmpty) ? customerId : null;
+    final normalized = (customerId != null && customerId.isNotEmpty)
+        ? customerId
+        : null;
     if (_authenticatedCustomerId != normalized) {
       _localOrders.removeWhere((o) => o.customerId != normalized);
       _localAddresses.removeWhere((a) => a.userId != normalized);
@@ -75,7 +82,8 @@ class FirebaseCustomerOrderRepository implements CustomerOrderRepository {
     if (customerIdOverride != null && customerIdOverride!.isNotEmpty) {
       return customerIdOverride!;
     }
-    if (_authenticatedCustomerId != null && _authenticatedCustomerId!.isNotEmpty) {
+    if (_authenticatedCustomerId != null &&
+        _authenticatedCustomerId!.isNotEmpty) {
       return _authenticatedCustomerId!;
     }
     final uid = _tryGetAuth()?.currentUser?.uid;
@@ -123,6 +131,7 @@ class FirebaseCustomerOrderRepository implements CustomerOrderRepository {
         id: 'ORD-20261125-01',
         customerId: customerId,
         pharmacyId: 'pharmacy_al_nour',
+        pharmacyName: 'صيدلية النور',
         items: const [
           OrderItemModel(
             medicineId: 'med_1',
@@ -152,6 +161,7 @@ class FirebaseCustomerOrderRepository implements CustomerOrderRepository {
         id: 'ORD-20261123-02',
         customerId: customerId,
         pharmacyId: 'pharmacy_al_amal',
+        pharmacyName: 'صيدلية الأمل',
         items: const [
           OrderItemModel(
             medicineId: 'med_3',
@@ -186,32 +196,71 @@ class FirebaseCustomerOrderRepository implements CustomerOrderRepository {
   Future<List<OrderModel>> createOrdersFromCart({
     required List<CartPharmacyGroup> pharmacyGroups,
     required Map<String, dynamic> deliveryAddress,
-    double deliveryFeePerPharmacy = 15.0,
+    double deliveryFeePerPharmacy =
+        CustomerOrderService.defaultDeliveryFeePerPharmacy,
     String paymentMethod = 'cash_on_delivery',
     String paymentStatus = 'unpaid',
     String? paymentTransactionId,
     DateTime? paidAt,
   }) async {
-    if (pharmacyGroups.isEmpty) {
-      throw ArgumentError('لا يمكن إنشاء طلب بدون اختيار صيدلية واحدة على الأقل.');
+    final selectedGroups = pharmacyGroups
+        .where((group) => group.items.isNotEmpty)
+        .toList(growable: false);
+    if (selectedGroups.isEmpty) {
+      throw ArgumentError(
+        'لا يمكن إنشاء طلب بدون اختيار صيدلية واحدة على الأقل.',
+      );
     }
     if (paymentMethod != 'cash_on_delivery' ||
         paymentStatus != 'unpaid' ||
         paymentTransactionId != null ||
         paidAt != null) {
-      throw StateError(
-        'حالة الدفع تُحدّد عبر خادم Paymob فقط ولا يمكن تعيينها من التطبيق.',
-      );
+      throw StateError('لا يدعم التطبيق إلا الدفع عند الاستلام.');
     }
 
     final now = DateTime.now();
     final customerId = currentCustomerId;
-    final firestore = _tryGetFirestore();
-    final createdOrders = <OrderModel>[];
+    final items = selectedGroups
+        .expand(
+          (group) => group.items.map(
+            (cartItem) => <String, Object?>{
+              'inventoryId': cartItem.item.id,
+              'medicineId': cartItem.item.medicineId,
+              'pharmacyId': group.pharmacyId,
+              'medicineName': cartItem.item.name,
+              'strength': cartItem.item.unitDescription.isNotEmpty
+                  ? cartItem.item.unitDescription
+                  : cartItem.item.form.value,
+              'quantity': cartItem.quantity,
+              'unitPrice': cartItem.item.price,
+            },
+          ),
+        )
+        .toList(growable: false);
+    final expectedAmountCents =
+        ((selectedGroups.fold<double>(
+                  0,
+                  (total, group) =>
+                      total + group.subtotal + deliveryFeePerPharmacy,
+                )) *
+                100)
+            .round();
+    final orderIds = await (_orderServiceOverride ?? CustomerOrderService())
+        .submitCashOnDeliveryRequests(
+          expectedAmountCents: expectedAmountCents,
+          items: items,
+          deliveryAddress: deliveryAddress,
+          deliveryFeePerPharmacy: deliveryFeePerPharmacy,
+        );
+    if (orderIds.length != selectedGroups.length) {
+      throw const CustomerOrderServiceException(
+        'أعاد الخادم عدد طلبات غير متوقع.',
+      );
+    }
 
-    for (int i = 0; i < pharmacyGroups.length; i++) {
-      final group = pharmacyGroups[i];
-      if (group.items.isEmpty) continue;
+    final createdOrders = <OrderModel>[];
+    for (int i = 0; i < selectedGroups.length; i++) {
+      final group = selectedGroups[i];
 
       final orderItems = group.items.map((cartItem) {
         final unitPrice = cartItem.item.price;
@@ -234,12 +283,8 @@ class FirebaseCustomerOrderRepository implements CustomerOrderRepository {
       );
       final totalPrice = itemsSubtotal + deliveryFeePerPharmacy;
 
-      final docId = firestore != null
-          ? firestore.collection(FirestoreCollections.orders).doc().id
-          : 'ORD-${now.millisecondsSinceEpoch}-${i + 1}';
-
       final order = OrderModel(
-        id: docId,
+        id: orderIds[i],
         customerId: customerId,
         pharmacyId: group.pharmacyId,
         items: orderItems,
@@ -247,6 +292,8 @@ class FirebaseCustomerOrderRepository implements CustomerOrderRepository {
         deliveryFee: deliveryFeePerPharmacy,
         deliveryAddress: Map<String, dynamic>.from(deliveryAddress),
         status: OrderStatus.pending,
+        pharmacyName: group.pharmacyName,
+        needsPharmacyConfirmation: true,
         rejectionReason: null,
         paymentMethod: paymentMethod,
         paymentStatus: paymentStatus,
@@ -255,18 +302,6 @@ class FirebaseCustomerOrderRepository implements CustomerOrderRepository {
         createdAt: now,
         updatedAt: now,
       );
-
-      if (firestore != null) {
-        try {
-          await firestore
-              .collection(FirestoreCollections.orders)
-              .doc(order.id)
-              .set(order.toMap())
-              .timeout(const Duration(seconds: 4));
-        } catch (_) {
-          // Graceful fallback to local reactive store when offline or unauthenticated
-        }
-      }
 
       _upsertLocalOrder(order);
       createdOrders.add(order);
@@ -290,6 +325,26 @@ class FirebaseCustomerOrderRepository implements CustomerOrderRepository {
     StreamSubscription<List<OrderModel>>? localSub;
 
     List<OrderModel> remoteOrders = [];
+    final pharmacyNameLookups = <String, Future<String?>>{};
+    var snapshotVersion = 0;
+    var isActive = true;
+
+    Future<String?> lookupPharmacyName(String pharmacyId) {
+      return pharmacyNameLookups.putIfAbsent(pharmacyId, () async {
+        try {
+          final snapshot = await firestore
+              .collection(FirestoreCollections.pharmacies)
+              .doc(pharmacyId)
+              .get();
+          final name = snapshot.data()?[FirestoreFields.name];
+          return name is String && name.trim().isNotEmpty ? name.trim() : null;
+        } on FirebaseException catch (error) {
+          debugPrint('Loading pharmacy name for customer order failed: $error');
+          pharmacyNameLookups.remove(pharmacyId);
+          return null;
+        }
+      });
+    }
 
     void emitMerged() {
       if (controller.isClosed) return;
@@ -311,15 +366,24 @@ class FirebaseCustomerOrderRepository implements CustomerOrderRepository {
               .where(FirestoreFields.customerId, isEqualTo: targetCustomerId)
               .snapshots()
               .listen(
-                (snapshot) {
-                  remoteOrders = snapshot.docs
+                (snapshot) async {
+                  final version = ++snapshotVersion;
+                  final orders = snapshot.docs
                       .map(
-                        (doc) => OrderModel.fromMap(
-                          doc.data(),
-                          documentId: doc.id,
-                        ),
+                        (doc) =>
+                            OrderModel.fromMap(doc.data(), documentId: doc.id),
                       )
                       .toList();
+                  final enrichedOrders = await Future.wait(
+                    orders.map((order) async {
+                      final name = order.pharmacyName.trim().isNotEmpty
+                          ? order.pharmacyName
+                          : await lookupPharmacyName(order.pharmacyId) ?? '';
+                      return order.copyWith(pharmacyName: name);
+                    }),
+                  );
+                  if (!isActive || version != snapshotVersion) return;
+                  remoteOrders = enrichedOrders;
                   emitMerged();
                 },
                 onError: (_) {
@@ -332,6 +396,8 @@ class FirebaseCustomerOrderRepository implements CustomerOrderRepository {
         }
       },
       onCancel: () async {
+        isActive = false;
+        snapshotVersion++;
         await firestoreSub?.cancel();
         await localSub?.cancel();
       },
@@ -353,19 +419,11 @@ class FirebaseCustomerOrderRepository implements CustomerOrderRepository {
   @override
   Future<void> cancelOrder(String orderId) async {
     final now = DateTime.now();
-    String? updatedPaymentStatus;
     final idx = _localOrders.indexWhere((o) => o.id == orderId);
     if (idx != -1) {
       final existing = _localOrders[idx];
       if (existing.status != OrderStatus.pending) {
         throw StateError('يمكن إلغاء الطلبات التي مازالت قيد الانتظار فقط.');
-      }
-      if (existing.isPaid) {
-        await PaymobService().refundTransaction(
-          transactionId: existing.paymentTransactionId ?? existing.id,
-          restoreInventory: true,
-        );
-        updatedPaymentStatus = 'refund_pending';
       }
       _localOrders[idx] = OrderModel(
         id: existing.id,
@@ -376,9 +434,11 @@ class FirebaseCustomerOrderRepository implements CustomerOrderRepository {
         deliveryFee: existing.deliveryFee,
         deliveryAddress: existing.deliveryAddress,
         status: OrderStatus.cancelled,
+        pharmacyName: existing.pharmacyName,
+        needsPharmacyConfirmation: existing.needsPharmacyConfirmation,
         rejectionReason: existing.rejectionReason,
         paymentMethod: existing.paymentMethod,
-        paymentStatus: updatedPaymentStatus ?? existing.paymentStatus,
+        paymentStatus: existing.paymentStatus,
         paymentTransactionId: existing.paymentTransactionId,
         paidAt: existing.paidAt,
         createdAt: existing.createdAt,
@@ -407,56 +467,10 @@ class FirebaseCustomerOrderRepository implements CustomerOrderRepository {
 
   @override
   Future<void> requestReturn(String orderId, String reason) async {
-    final now = DateTime.now();
-    final idx = _localOrders.indexWhere((o) => o.id == orderId);
-    String updatedPaymentStatus = 'unpaid';
-    if (idx != -1) {
-      final existing = _localOrders[idx];
-      if (existing.status != OrderStatus.completed) {
-        throw StateError('يمكن طلب الإرجاع للطلبات المكتملة فقط.');
-      }
-      if (existing.isPaid) {
-        await PaymobService().refundTransaction(
-          transactionId: existing.paymentTransactionId ?? existing.id,
-        );
-        updatedPaymentStatus = 'refund_pending';
-      } else {
-        updatedPaymentStatus = existing.paymentStatus;
-      }
-      _localOrders[idx] = OrderModel(
-        id: existing.id,
-        customerId: existing.customerId,
-        pharmacyId: existing.pharmacyId,
-        items: existing.items,
-        totalPrice: existing.totalPrice,
-        deliveryFee: existing.deliveryFee,
-        deliveryAddress: existing.deliveryAddress,
-        status: OrderStatus.cancelled,
-        rejectionReason: 'طلب إرجاع: $reason',
-        paymentMethod: existing.paymentMethod,
-        paymentStatus: updatedPaymentStatus,
-        paymentTransactionId: existing.paymentTransactionId,
-        paidAt: existing.paidAt,
-        createdAt: existing.createdAt,
-        updatedAt: now,
-      );
-      _emitLocalOrders();
-    }
-
-    final firestore = _tryGetFirestore();
-    if (firestore != null) {
-      try {
-        await firestore
-            .collection(FirestoreCollections.orders)
-            .doc(orderId)
-            .update({
-              FirestoreFields.status: OrderStatus.cancelled.value,
-              FirestoreFields.rejectionReason: 'طلب إرجاع: $reason',
-              FirestoreFields.updatedAt: Timestamp.fromDate(now),
-            })
-            .timeout(const Duration(seconds: 4));
-      } catch (_) {}
-    }
+    await (_orderServiceOverride ?? CustomerOrderService()).requestManualReturn(
+      orderId: orderId,
+      reason: reason,
+    );
   }
 
   /// Updates an order's status in local reactive cache (useful for testing
@@ -478,6 +492,10 @@ class FirebaseCustomerOrderRepository implements CustomerOrderRepository {
       deliveryFee: existing.deliveryFee,
       deliveryAddress: existing.deliveryAddress,
       status: newStatus,
+      pharmacyName: existing.pharmacyName,
+      needsPharmacyConfirmation: newStatus == OrderStatus.pending
+          ? existing.needsPharmacyConfirmation
+          : false,
       rejectionReason: rejectionReason ?? existing.rejectionReason,
       createdAt: existing.createdAt,
       updatedAt: DateTime.now(),
@@ -522,8 +540,8 @@ class FirebaseCustomerOrderRepository implements CustomerOrderRepository {
     final newId = address.id.isNotEmpty
         ? address.id
         : (firestore != null
-            ? firestore.collection(FirestoreCollections.addresses).doc().id
-            : 'addr_${now.millisecondsSinceEpoch}');
+              ? firestore.collection(FirestoreCollections.addresses).doc().id
+              : 'addr_${now.millisecondsSinceEpoch}');
 
     final saved = AddressModel(
       id: newId,
@@ -585,9 +603,8 @@ class FirebaseCustomerOrderRepository implements CustomerOrderRepository {
   }
 
   List<OrderModel> _sortedLocalOrders(String customerId) {
-    final list =
-        _localOrders.where((o) => o.customerId == customerId).toList()
-          ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    final list = _localOrders.where((o) => o.customerId == customerId).toList()
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
     return list;
   }
 

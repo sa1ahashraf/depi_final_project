@@ -105,54 +105,64 @@ class PharmacySearchResultCard extends StatelessWidget {
                             crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
                               // Rating badge
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
-                                  vertical: 2,
+                              if (pharmacy.reviewCount > 0)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFFEF3C7),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(
+                                        Icons.star_rounded,
+                                        size: 14,
+                                        color: Color(0xFFD97706),
+                                      ),
+                                      const SizedBox(width: 2),
+                                      Text(
+                                        '${pharmacy.rating.toStringAsFixed(1)} (${pharmacy.reviewCount})',
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.bold,
+                                          color: Color(0xFF92400E),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                )
+                              else
+                                Text(
+                                  l10n.noReviews,
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    color: Color(0xFF64748B),
+                                  ),
                                 ),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFFEF3C7),
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
-                                child: Row(
+                              // Delivery time
+                              if (pharmacy.deliveryTime.trim().isNotEmpty)
+                                Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     const Icon(
-                                      Icons.star_rounded,
+                                      Icons.bolt_rounded,
                                       size: 14,
-                                      color: Color(0xFFD97706),
+                                      color: Color(0xFF005C53),
                                     ),
-                                    const SizedBox(width: 2),
                                     Text(
-                                      pharmacy.rating.toStringAsFixed(1),
+                                      pharmacy.deliveryTime,
                                       style: const TextStyle(
                                         fontSize: 11,
-                                        fontWeight: FontWeight.bold,
-                                        color: Color(0xFF92400E),
+                                        color: Color(0xFF64748B),
+                                        fontWeight: FontWeight.w500,
                                       ),
                                     ),
                                   ],
                                 ),
-                              ),
-                              // Delivery time
-                              Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Icon(
-                                    Icons.bolt_rounded,
-                                    size: 14,
-                                    color: Color(0xFF005C53),
-                                  ),
-                                  Text(
-                                    pharmacy.deliveryTime,
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      color: Color(0xFF64748B),
-                                      fontWeight: FontWeight.w500,
-                                    ),
-                                  ),
-                                ],
-                              ),
                             ],
                           ),
                         ],

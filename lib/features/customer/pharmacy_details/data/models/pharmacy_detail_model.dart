@@ -15,6 +15,7 @@ class PharmacyDetailModel {
   final PharmacyStatus approvalStatus;
   final bool isActive;
   final double rating;
+  final int reviewCount;
   final double distanceKm;
   final bool isOpen;
   final bool isVerified;
@@ -25,26 +26,23 @@ class PharmacyDetailModel {
 
   const PharmacyDetailModel({
     required this.id,
-    this.ownerId = 'owner_default',
+    this.ownerId = '',
     required this.name,
     this.phone = '',
     this.email = '',
     required this.address,
-    this.latitude = 30.0444,
-    this.longitude = 31.2357,
+    this.latitude = double.nan,
+    this.longitude = double.nan,
     this.imageUrl,
-    this.approvalStatus = PharmacyStatus.approved,
-    this.isActive = true,
-    this.rating = 4.8,
-    this.distanceKm = 1.2,
-    this.isOpen = true,
-    this.isVerified = true,
-    this.deliveryTime = '20-30 دقيقة',
-    this.paymentMethods = const [
-      'إكسترا باي InstaPay',
-      'فودافون كاش',
-      'دفع عند الاستلام',
-    ],
+    this.approvalStatus = PharmacyStatus.pending,
+    this.isActive = false,
+    this.rating = 0,
+    this.reviewCount = 0,
+    this.distanceKm = double.nan,
+    this.isOpen = false,
+    this.isVerified = false,
+    this.deliveryTime = '',
+    this.paymentMethods = const [],
     required this.createdAt,
     required this.updatedAt,
   });
@@ -59,12 +57,12 @@ class PharmacyDetailModel {
 
   factory PharmacyDetailModel.fromPharmacyModel(
     PharmacyModel model, {
-    double rating = 4.8,
-    double distanceKm = 1.2,
-    bool isOpen = true,
-    bool isVerified = true,
-    String deliveryTime = '20-30 دقيقة',
-    List<String>? paymentMethods,
+    double rating = 0,
+    int reviewCount = 0,
+    double distanceKm = double.nan,
+    bool isOpen = false,
+    bool isVerified = false,
+    String deliveryTime = '',
   }) {
     return PharmacyDetailModel(
       id: model.id,
@@ -79,13 +77,12 @@ class PharmacyDetailModel {
       approvalStatus: model.approvalStatus,
       isActive: model.isActive,
       rating: rating,
+      reviewCount: reviewCount,
       distanceKm: distanceKm,
       isOpen: isOpen,
       isVerified: isVerified,
       deliveryTime: deliveryTime,
-      paymentMethods:
-          paymentMethods ??
-          const ['إكسترا باي InstaPay', 'فودافون كاش', 'دفع عند الاستلام'],
+      paymentMethods: const ['دفع عند الاستلام'],
       createdAt: model.createdAt,
       updatedAt: model.updatedAt,
     );
@@ -98,16 +95,16 @@ class PharmacyDetailModel {
     final location = map['location'] is Map<String, dynamic>
         ? map['location'] as Map<String, dynamic>
         : <String, dynamic>{};
+    final reviewCount = (map['ratingCount'] as num?)?.toInt() ?? 0;
+    final storedRating = (map['ratingAverage'] as num?)?.toDouble() ?? 0;
 
     return PharmacyDetailModel(
       id: documentId,
-      ownerId: map['ownerId'] as String? ?? 'owner_default',
-      name: map['name'] as String? ?? 'صيدلية النور',
+      ownerId: map['ownerId'] as String? ?? '',
+      name: map['name'] as String? ?? '',
       phone: map['phone'] as String? ?? '',
       email: map['email'] as String? ?? '',
-      address:
-          map['address'] as String? ??
-          'شارع النصر، أمام مستشفى المعادي، عمارة 24',
+      address: map['address'] as String? ?? '',
       latitude:
           (location['latitude'] as num?)?.toDouble() ??
           (map['latitude'] as num?)?.toDouble() ??
@@ -118,20 +115,17 @@ class PharmacyDetailModel {
           double.nan,
       imageUrl: map['imageUrl'] as String?,
       approvalStatus: PharmacyStatus.values.firstWhere(
-        (e) => e.value == (map['approvalStatus'] as String? ?? 'approved'),
-        orElse: () => PharmacyStatus.approved,
+        (e) => e.value == (map['approvalStatus'] as String? ?? ''),
+        orElse: () => PharmacyStatus.pending,
       ),
-      isActive: map['isActive'] as bool? ?? true,
-      rating: (map['rating'] as num?)?.toDouble() ?? 4.8,
-      distanceKm: (map['distanceKm'] as num?)?.toDouble() ?? 1.2,
-      isOpen: map['isOpen'] as bool? ?? true,
-      isVerified: map['isVerified'] as bool? ?? true,
-      deliveryTime: map['deliveryTime'] as String? ?? '20-30 دقيقة',
-      paymentMethods:
-          (map['paymentMethods'] as List<dynamic>?)
-              ?.map((e) => e.toString())
-              .toList() ??
-          const ['إكسترا باي InstaPay', 'فودافون كاش', 'دفع عند الاستلام'],
+      isActive: map['isActive'] as bool? ?? false,
+      rating: reviewCount > 0 ? storedRating : 0,
+      reviewCount: reviewCount,
+      distanceKm: (map['distanceKm'] as num?)?.toDouble() ?? double.nan,
+      isOpen: map['isOpen'] as bool? ?? false,
+      isVerified: map['isVerified'] as bool? ?? false,
+      deliveryTime: map['deliveryTime'] as String? ?? '',
+      paymentMethods: const ['دفع عند الاستلام'],
       createdAt: map['createdAt'] is Timestamp
           ? (map['createdAt'] as Timestamp).toDate()
           : DateTime.now(),
@@ -152,7 +146,8 @@ class PharmacyDetailModel {
       'imageUrl': imageUrl,
       'approvalStatus': approvalStatus.value,
       'isActive': isActive,
-      'rating': rating,
+      'ratingAverage': rating,
+      'ratingCount': reviewCount,
       'distanceKm': distanceKm,
       'isOpen': isOpen,
       'isVerified': isVerified,
@@ -176,6 +171,7 @@ class PharmacyDetailModel {
     PharmacyStatus? approvalStatus,
     bool? isActive,
     double? rating,
+    int? reviewCount,
     double? distanceKm,
     bool? isOpen,
     bool? isVerified,
@@ -197,6 +193,7 @@ class PharmacyDetailModel {
       approvalStatus: approvalStatus ?? this.approvalStatus,
       isActive: isActive ?? this.isActive,
       rating: rating ?? this.rating,
+      reviewCount: reviewCount ?? this.reviewCount,
       distanceKm: distanceKm ?? this.distanceKm,
       isOpen: isOpen ?? this.isOpen,
       isVerified: isVerified ?? this.isVerified,

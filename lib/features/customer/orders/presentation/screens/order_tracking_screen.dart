@@ -12,8 +12,10 @@ import 'package:depi_final_project/features/customer/cart/presentation/screens/c
 import 'package:depi_final_project/features/customer/orders/data/models/order_display_helpers.dart';
 import 'package:depi_final_project/features/customer/orders/logic/cubits/customer_orders_cubit.dart';
 import 'package:depi_final_project/features/customer/orders/presentation/widgets/order_status_badge.dart';
+import 'package:depi_final_project/features/customer/orders/presentation/widgets/order_review_action.dart';
 import 'package:depi_final_project/features/customer/orders/presentation/widgets/order_tracking_timeline.dart';
 import 'package:depi_final_project/features/customer/shared/widgets/customer_bottom_nav_bar.dart';
+import 'package:depi_final_project/l10n/generated/app_localizations.dart';
 
 class OrderTrackingScreen extends StatelessWidget {
   final String orderId;
@@ -27,6 +29,7 @@ class OrderTrackingScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final ordersCubit = context.read<CustomerOrdersCubit>();
 
     return Scaffold(
@@ -75,6 +78,7 @@ class OrderTrackingScreen extends StatelessWidget {
 
           final pharmacyName = OrderDisplayHelpers.resolvePharmacyName(
             order.pharmacyId,
+            pharmacyName: order.pharmacyName,
           );
           final subtotal = OrderDisplayHelpers.itemsSubtotal(order);
           final finalTotal = OrderDisplayHelpers.finalPayableTotal(order);
@@ -126,9 +130,28 @@ class OrderTrackingScreen extends StatelessWidget {
                                 color: const Color(0xFF64748B),
                               ),
                             ),
+                            if (order.needsPharmacyConfirmation) ...[
+                              const SizedBox(height: 8),
+                              const Text(
+                                'السعر والتوفر المعروضين تقديريان. ستؤكدهما الصيدلية قبل قبول الطلب.',
+                                style: TextStyle(
+                                  color: Color(0xFF92400E),
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
                           ],
                         ),
                       ),
+
+                      if (order.status == OrderStatus.completed) ...[
+                        const SizedBox(height: 14),
+                        OrderReviewAction(
+                          pharmacyId: order.pharmacyId,
+                          orderId: order.id,
+                        ),
+                      ],
 
                       const SizedBox(height: 14),
 
@@ -316,7 +339,9 @@ class OrderTrackingScreen extends StatelessWidget {
                               children: [
                                 Flexible(
                                   child: Text(
-                                    'الإجمالي النهائي',
+                                    order.needsPharmacyConfirmation
+                                        ? 'الإجمالي التقديري'
+                                        : 'الإجمالي النهائي',
                                     style: AppTextStyles.headlineSmall.copyWith(
                                       fontWeight: FontWeight.bold,
                                       fontSize: 16,
@@ -404,8 +429,8 @@ class OrderTrackingScreen extends StatelessWidget {
                                       final confirmed =
                                           await DialogHelper.showConfirmation(
                                             context,
-                                            title: 'طلب إرجاع واسترداد',
-                                            message: 'هل تريد تقديم طلب إرجاع واسترداد قيمة هذا الطلب؟',
+                                            title: 'طلب إرجاع',
+                                            message: 'سيُرسل الطلب للمراجعة اليدوية دون استرداد تلقائي. هل تريد المتابعة؟',
                                           );
                                       if (confirmed == true &&
                                           context.mounted) {
@@ -417,8 +442,15 @@ class OrderTrackingScreen extends StatelessWidget {
                                         if (ok && context.mounted) {
                                           AppFeedback.showSnackBar(
                                             context,
-                                            'تم تسجيل طلب الإرجاع واسترداد المبلغ',
+                                            l10n.manualReturnSubmitted,
                                             type: FeedbackType.information,
+                                          );
+                                        } else if (context.mounted) {
+                                          AppFeedback.showSnackBar(
+                                            context,
+                                            ordersCubit.state.errorMessage ??
+                                                'تعذر إرسال طلب الإرجاع.',
+                                            type: FeedbackType.error,
                                           );
                                         }
                                       }
@@ -426,7 +458,7 @@ class OrderTrackingScreen extends StatelessWidget {
                                     icon: const Icon(
                                       Icons.assignment_return_outlined,
                                     ),
-                                    label: const Text('طلب إرجاع واسترداد'),
+                                    label: const Text('طلب إرجاع يدوي'),
                                     style: OutlinedButton.styleFrom(
                                       foregroundColor: AppColors.warning,
                                       side: const BorderSide(

@@ -85,15 +85,16 @@ void main() {
 
 class _FakePharmacySearchRepository implements PharmacySearchRepository {
   @override
-  Stream<List<PharmacyDetailModel>> getPharmaciesStream() =>
+  Stream<List<PharmacyDetailModel>> getPharmaciesStream(bounds) =>
       Stream.value(const []);
 
   @override
-  Stream<List<PharmacyInventoryItemModel>> getAllInventoriesStream() =>
-      Stream.value(const []);
+  Future<PharmacyDetailModel?> getPharmacyById(String pharmacyId) async => null;
 
   @override
-  Future<List<PharmacyDetailModel>> getPharmacies() async => const [];
+  Stream<List<PharmacyInventoryItemModel>> getInventoryForPharmaciesStream(
+    List<String> pharmacyIds,
+  ) => Stream.value(const []);
 
   @override
   Future<List<PharmacyInventoryItemModel>> getInventoryForPharmacy(

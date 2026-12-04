@@ -32,10 +32,10 @@ class PharmacyDetailsCubit extends Cubit<PharmacyDetailsState> {
   }) : medicineApiService = medicineApiService ?? MedicineApiService(),
        super(
          PharmacyDetailsState(
-           status: PharmacyDetailsStatus.loaded,
-           pharmacy:
-               initialPharmacy ??
-               FirebasePharmacyDetailsRepository.getPharmacyById(pharmacyId),
+           status: initialPharmacy == null
+               ? PharmacyDetailsStatus.initial
+               : PharmacyDetailsStatus.loaded,
+           pharmacy: initialPharmacy,
            allItems: const [],
            filteredItems: const [],
            searchQuery: initialSearchQuery,
@@ -342,11 +342,8 @@ class PharmacyDetailsCubit extends Cubit<PharmacyDetailsState> {
   }
 
   List<String> _extractCategories(List<PharmacyInventoryItemModel> items) {
-    // Dynamic count for all medicines
-    final count = items.length;
-    final allCategoryTitle = 'جميع الأدوية ($count)';
     final baseCategories = <String>[
-      allCategoryTitle,
+      'جميع الأدوية',
       'مسكنات وحرارة',
       'البرد والإنفلونزا',
       'فيتامينات ومناعة',
@@ -372,7 +369,17 @@ class PharmacyDetailsCubit extends Cubit<PharmacyDetailsState> {
     String category,
     String query,
   ) {
-    var result = items.where((item) => item.publicVisible).toList();
+    var result = items
+        .where(
+          (item) =>
+              item.publicVisible &&
+              item.stockVerified &&
+              item.isAvailable &&
+              item.quantity > 0 &&
+              item.reservedQuantity >= 0 &&
+              item.availableQuantity > 0,
+        )
+        .toList();
     if (category != 'جميع الأدوية' && !category.startsWith('جميع الأدوية')) {
       result = result
           .where((item) => item.category.trim() == category)

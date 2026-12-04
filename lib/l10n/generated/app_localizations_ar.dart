@@ -61,12 +61,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get cashOnDelivery => 'دفع عند الاستلام';
 
   @override
-  String get cardPaymob => 'بطاقة بنكية (Paymob)';
-
-  @override
-  String get walletPaymob => 'محفظة إلكترونية (Paymob / Vodafone Cash)';
-
-  @override
   String get invoiceSummary => 'ملخص الفاتورة';
 
   @override
@@ -198,7 +192,7 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get locationUpdated => 'تم تحديث موقعك وترتيب الصيدليات حسب القرب';
+  String get locationUpdated => 'تم تحديث موقعك، وتُعرض الصيدليات ضمن 15 كم';
 
   @override
   String get useMyLocation => 'استخدم موقعي الحالي';
@@ -210,15 +204,64 @@ class AppLocalizationsAr extends AppLocalizations {
   String get locationPermissionDenied => 'لم يتم السماح بالوصول إلى موقعك';
 
   @override
+  String get locationPermissionPermanentlyDenied =>
+      'تم رفض إذن الموقع نهائياً. افتح الإعدادات للسماح به.';
+
+  @override
+  String get locationRequired =>
+      'اسمح بالوصول إلى موقعك لعرض الصيدليات القريبة.';
+
+  @override
+  String get retryLocation => 'حاول مرة أخرى';
+
+  @override
+  String get openSettings => 'فتح الإعدادات';
+
+  @override
+  String get openSettingsFailed => 'تعذر فتح إعدادات الموقع';
+
+  @override
+  String get noNearbyPharmacies => 'لا توجد صيدليات ذات مواقع صحيحة ضمن 15 كم.';
+
+  @override
+  String get pharmacyLoadFailed => 'تعذر تحميل الصيدليات القريبة';
+
+  @override
   String locationRequestFailed(Object error) {
     return 'تعذر تحديد موقعك: $error';
   }
 
   @override
-  String get withinFiveKm => 'ضمن 5 كم';
+  String get within15Km => 'ضمن 15 كم';
 
   @override
-  String get allPharmacies => 'كل الصيدليات';
+  String get reviewsTitle => 'تقييمات العملاء';
+
+  @override
+  String get noReviews => 'لا توجد تقييمات بعد';
+
+  @override
+  String reviewsLoadFailed(Object error) {
+    return 'تعذر تحميل التقييمات: $error';
+  }
+
+  @override
+  String get ratePharmacy => 'قيّم الصيدلية';
+
+  @override
+  String get reviewCommentHint => 'اكتب تجربتك (اختياري)';
+
+  @override
+  String get submitReview => 'إرسال التقييم';
+
+  @override
+  String get reviewSubmitted => 'شكراً لك، تم إرسال تقييمك.';
+
+  @override
+  String get reviewAlreadySubmitted => 'سبق أن قيّمت هذا الطلب.';
+
+  @override
+  String get manualReturnSubmitted => 'تم إرسال طلب الإرجاع للمراجعة اليدوية.';
 
   @override
   String get searchMedicineHint =>
@@ -276,12 +319,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get fastDeliveryHint => 'صيدليات ذات سرعة توصيل عالية قريبة منك';
-
-  @override
-  String get digitalPaymentOnly => 'دفع إلكتروني (InstaPay / فودافون كاش)';
-
-  @override
-  String get digitalPaymentHint => 'صيدليات تقبل الدفع الرقمي اللحظي';
 
   @override
   String get distanceFilter => 'نطاق المسافة';

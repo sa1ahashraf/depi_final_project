@@ -168,17 +168,6 @@ class FirestoreChatDataSource {
       throw const ChatException('المحادثة متاحة للصيدليات المعتمدة فقط');
     }
 
-    final pharmacyUserSnapshot = await _firestore
-        .collection(FirestoreCollections.users)
-        .doc(pharmacy.ownerId)
-        .get();
-    final pharmacyUserData = pharmacyUserSnapshot.data();
-    if (pharmacyUserData == null ||
-        pharmacyUserData[FirestoreFields.role] != UserRole.pharmacy.value ||
-        pharmacyUserData[FirestoreFields.isActive] != true) {
-      throw const ChatException('حساب الصيدلية غير متاح للمحادثة');
-    }
-
     final chatId = chatIdForPair(customer.id, pharmacyId);
     final chatRef = _firestore
         .collection(FirestoreCollections.chats)

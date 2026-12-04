@@ -1,7 +1,9 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/data/models/pharmacy_detail_model.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/data/models/pharmacy_inventory_item_model.dart';
 import 'package:depi_final_project/features/customer/pharmacy_search/data/models/pharmacy_sort_option.dart';
+import 'package:depi_final_project/features/customer/pharmacy_search/data/models/pharmacy_search_bounds.dart';
 import 'package:depi_final_project/features/customer/pharmacy_search/data/models/search_filter_options.dart';
 import 'package:depi_final_project/features/customer/pharmacy_search/data/repositories/firebase_pharmacy_search_repository.dart';
 import 'package:depi_final_project/features/customer/pharmacy_search/data/repositories/pharmacy_search_repository.dart';
@@ -12,6 +14,7 @@ class MockPharmacySearchRepository implements PharmacySearchRepository {
   final List<PharmacyDetailModel>? pharmacies;
   final List<PharmacyInventoryItemModel>? inventories;
   final bool emitInventories;
+  Object? pharmaciesError;
 
   MockPharmacySearchRepository({
     this.pharmacies,
@@ -20,25 +23,42 @@ class MockPharmacySearchRepository implements PharmacySearchRepository {
   });
 
   @override
-  Stream<List<PharmacyDetailModel>> getPharmaciesStream() async* {
+  Stream<List<PharmacyDetailModel>> getPharmaciesStream(
+    PharmacySearchBounds bounds,
+  ) async* {
+    if (pharmaciesError != null) {
+      yield* Stream<List<PharmacyDetailModel>>.error(pharmaciesError!);
+    }
     yield pharmacies ?? FirebasePharmacySearchRepository.defaultPharmacies;
   }
 
   @override
-  Stream<List<PharmacyInventoryItemModel>> getAllInventoriesStream() async* {
+  Stream<List<PharmacyInventoryItemModel>> getInventoryForPharmaciesStream(
+    List<String> pharmacyIds,
+  ) async* {
     if (!emitInventories) return;
     if (inventories != null) {
-      yield inventories!;
+      yield inventories!
+          .where((item) => pharmacyIds.contains(item.pharmacyId))
+          .toList();
       return;
     }
     final multiInventory =
         FirebasePharmacySearchRepository.generateMultiPharmacyInventory();
-    yield multiInventory.values.expand((list) => list).toList();
+    yield pharmacyIds
+        .expand(
+          (id) => multiInventory[id] ?? const <PharmacyInventoryItemModel>[],
+        )
+        .toList();
   }
 
   @override
-  Future<List<PharmacyDetailModel>> getPharmacies() async {
-    return pharmacies ?? FirebasePharmacySearchRepository.defaultPharmacies;
+  Future<PharmacyDetailModel?> getPharmacyById(String pharmacyId) async {
+    for (final pharmacy
+        in pharmacies ?? FirebasePharmacySearchRepository.defaultPharmacies) {
+      if (pharmacy.id == pharmacyId) return pharmacy;
+    }
+    return null;
   }
 
   @override
@@ -63,24 +83,41 @@ void main() {
   setUp(() {
     repository = MockPharmacySearchRepository();
     cubit = PharmacySearchCubit(repository: repository, useDemoData: true);
+    cubit.updateUserCoordinates(29.96, 31.256);
   });
 
   tearDown(() {
     cubit.close();
   });
 
+  test('pharmacy results require an actual user location', () {
+    final withoutLocation = PharmacySearchCubit(
+      repository: repository,
+      useDemoData: true,
+    );
+    addTearDown(withoutLocation.close);
+    expect(withoutLocation.state.userLatitude, isNull);
+    expect(withoutLocation.state.results, isEmpty);
+  });
+
   test(
-    'initial state does not pretend sample distances are user distances',
-    () {
-      expect(cubit.state.status, PharmacySearchStatus.loaded);
-      expect(cubit.state.sortOption, PharmacySortOption.nearest);
-      expect(cubit.state.results.isNotEmpty, true);
-      expect(
-        cubit.state.results.every(
-          (result) => !result.pharmacy.distanceKm.isFinite,
-        ),
-        isTrue,
+    'Firestore query errors are logged and shown as an Arabic message',
+    () async {
+      repository.pharmaciesError = FirebaseException(
+        plugin: 'cloud_firestore',
+        code: 'failed-precondition',
+        message: 'The query requires an index.',
       );
+
+      cubit.loadData();
+      await pumpEventQueue();
+
+      expect(cubit.state.status, PharmacySearchStatus.error);
+      expect(
+        cubit.state.errorMessage,
+        'تعذر تحميل الصيدليات القريبة. يرجى المحاولة مرة أخرى لاحقاً.',
+      );
+      expect(cubit.state.errorMessage, isNot(contains('failed-precondition')));
     },
   );
 
@@ -209,43 +246,37 @@ void main() {
     );
   });
 
-  test(
-    'five kilometer filter and all-pharmacies mode use actual distance',
-    () async {
-      final base = FirebasePharmacySearchRepository.defaultPharmacies;
-      final geoRepository = MockPharmacySearchRepository(
-        pharmacies: [
-          base[0].copyWith(latitude: 30, longitude: 31),
-          base[1].copyWith(latitude: 30.01, longitude: 31),
-          base[2].copyWith(latitude: 30.1, longitude: 31),
-          base[3].copyWith(latitude: double.nan, longitude: double.nan),
-        ],
-        emitInventories: false,
-      );
-      final geoCubit = PharmacySearchCubit(repository: geoRepository);
-      addTearDown(geoCubit.close);
-      geoCubit.loadData();
-      await Future<void>.delayed(Duration.zero);
-      geoCubit.updateUserCoordinates(30, 31);
+  test('search keeps only valid pharmacies within 15 km', () async {
+    final base = FirebasePharmacySearchRepository.defaultPharmacies;
+    final geoRepository = MockPharmacySearchRepository(
+      pharmacies: [
+        base[0].copyWith(latitude: 30, longitude: 31),
+        base[1].copyWith(latitude: 30.01, longitude: 31),
+        base[2].copyWith(latitude: 30.2, longitude: 31),
+        base[3].copyWith(latitude: double.nan, longitude: double.nan),
+      ],
+      emitInventories: false,
+    );
+    final geoCubit = PharmacySearchCubit(repository: geoRepository);
+    addTearDown(geoCubit.close);
+    geoCubit.updateUserCoordinates(30, 31);
+    geoCubit.loadData();
+    await Future<void>.delayed(Duration.zero);
 
-      expect(geoCubit.state.results.length, 2);
-      expect(
-        geoCubit.state.results.every(
-          (result) =>
-              result.pharmacy.distanceKm.isFinite &&
-              result.pharmacy.distanceKm <= 5,
-        ),
-        isTrue,
-      );
-
-      geoCubit.updateFilters(const SearchFilterOptions(allPharmacies: true));
-
-      expect(geoCubit.state.results.length, 4);
-      expect(
-        geoCubit.state.results.take(3).map((result) => result.pharmacy.name),
-        [base[0].name, base[1].name, base[2].name],
-      );
-      expect(geoCubit.state.results.last.pharmacy.distanceKm.isFinite, isFalse);
-    },
-  );
+    expect(geoCubit.state.results.length, 2);
+    expect(
+      geoCubit.state.results.every(
+        (result) =>
+            result.pharmacy.distanceKm.isFinite &&
+            result.pharmacy.distanceKm <= 15,
+      ),
+      isTrue,
+    );
+    expect(
+      geoCubit.state.results.every(
+        (result) => result.pharmacy.hasValidCoordinates,
+      ),
+      isTrue,
+    );
+  });
 }

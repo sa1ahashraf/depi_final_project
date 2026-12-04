@@ -36,12 +36,14 @@ class PharmacyInfoCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      spacing: 6,
+                      runSpacing: 4,
                       children: [
                         // Delivery time
-                        Flexible(
-                          child: Text(
+                        if (pharmacy.deliveryTime.trim().isNotEmpty)
+                          Text(
                             'توصيل ${pharmacy.deliveryTime}',
                             style: AppTextStyles.labelSmall.copyWith(
                               color: const Color(0xFF64748B),
@@ -50,28 +52,27 @@ class PharmacyInfoCard extends StatelessWidget {
                             ),
                             overflow: TextOverflow.ellipsis,
                           ),
-                        ),
-                        const SizedBox(width: 6),
                         // Verified badge
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              'صيدلية معتمدة ومرخصة',
-                              style: AppTextStyles.labelSmall.copyWith(
-                                color: AppColors.primary,
-                                fontWeight: FontWeight.w700,
-                                fontSize: 11,
+                        if (pharmacy.isVerified)
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                'صيدلية معتمدة ومرخصة',
+                                style: AppTextStyles.labelSmall.copyWith(
+                                  color: AppColors.primary,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 11,
+                                ),
                               ),
-                            ),
-                            const SizedBox(width: 4),
-                            const Icon(
-                              Icons.verified_rounded,
-                              size: 15,
-                              color: AppColors.primary,
-                            ),
-                          ],
-                        ),
+                              const SizedBox(width: 4),
+                              const Icon(
+                                Icons.verified_rounded,
+                                size: 15,
+                                color: AppColors.primary,
+                              ),
+                            ],
+                          ),
                       ],
                     ),
                     const SizedBox(height: 8),
@@ -151,7 +152,10 @@ class PharmacyInfoCard extends StatelessWidget {
             runSpacing: 6.0,
             children: pharmacy.paymentMethods.map((method) {
               return Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: const Color(0xFFF1F5F4),
                   borderRadius: BorderRadius.circular(8),

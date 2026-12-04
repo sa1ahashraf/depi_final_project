@@ -123,31 +123,6 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
                 children: [
                   // Section 1: Pharmacy Filters
                   _buildSectionHeader(l10n.pharmacyFilters),
-                  _buildSectionHeader(l10n.distanceFilter),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      _buildDistanceChip(
-                        l10n.withinFiveKm,
-                        !_filters.allPharmacies,
-                        () => setState(
-                          () => _filters = _filters.copyWith(
-                            allPharmacies: false,
-                          ),
-                        ),
-                      ),
-                      _buildDistanceChip(
-                        l10n.allPharmacies,
-                        _filters.allPharmacies,
-                        () => setState(
-                          () =>
-                              _filters = _filters.copyWith(allPharmacies: true),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
                   _buildSwitchTile(
                     title: l10n.openNowOnly,
                     subtitle: l10n.openNowOnlyHint,
@@ -178,17 +153,6 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
                       });
                     },
                   ),
-                  _buildSwitchTile(
-                    title: l10n.digitalPaymentOnly,
-                    subtitle: l10n.digitalPaymentHint,
-                    value: _filters.digitalPaymentOnly,
-                    onChanged: (val) {
-                      setState(() {
-                        _filters = _filters.copyWith(digitalPaymentOnly: val);
-                      });
-                    },
-                  ),
-
                   const SizedBox(height: 16),
 
                   // Section 2: Medicine Filters
@@ -305,31 +269,6 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildDistanceChip(
-    String label,
-    bool selected,
-    VoidCallback onSelected,
-  ) {
-    return ChoiceChip(
-      label: Text(label),
-      selected: selected,
-      onSelected: (_) => onSelected(),
-      selectedColor: const Color(0xFF005C53),
-      labelStyle: TextStyle(
-        color: selected ? Colors.white : const Color(0xFF334155),
-        fontSize: 12,
-        fontWeight: selected ? FontWeight.bold : FontWeight.normal,
-      ),
-      backgroundColor: Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(
-          color: selected ? const Color(0xFF005C53) : const Color(0xFFE2E8F0),
-        ),
       ),
     );
   }

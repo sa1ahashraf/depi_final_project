@@ -3,7 +3,6 @@ import 'package:depi_final_project/core/constants/firestore_fields.dart';
 import 'package:depi_final_project/core/enums/order_status.dart';
 import 'package:depi_final_project/core/models/order_model.dart';
 import 'package:depi_final_project/core/theme/app_colors.dart';
-import 'package:depi_final_project/features/customer/pharmacy_search/data/repositories/firebase_pharmacy_search_repository.dart';
 
 /// Display metadata and domain helpers for [OrderStatus] and [OrderModel].
 extension OrderStatusDisplayX on OrderStatus {
@@ -29,7 +28,7 @@ extension OrderStatusDisplayX on OrderStatus {
   String get arabicDescription {
     switch (this) {
       case OrderStatus.pending:
-        return 'تم إرسال طلبك للصيدلية وجاري مراجعة توافر الأدوية.';
+        return 'تم إرسال طلبك للصيدلية؛ ستراجع السعر والتوفر قبل التأكيد.';
       case OrderStatus.accepted:
         return 'وافقت الصيدلية على طلبك وسيتم البدء في تجهيزه قريباً.';
       case OrderStatus.preparing:
@@ -141,14 +140,16 @@ class OrderDisplayHelpers {
     return '#${cleaned.substring(cleaned.length - 6).toUpperCase()}';
   }
 
-  static String resolvePharmacyName(String pharmacyId) {
-    for (final pharmacy in FirebasePharmacySearchRepository.defaultPharmacies) {
-      if (pharmacy.id == pharmacyId) {
-        return pharmacy.name;
-      }
-    }
-    if (pharmacyId.isEmpty) return 'الصيدلية';
-    return pharmacyId;
+  static String resolvePharmacyName(
+    String pharmacyId, {
+    String pharmacyName = '',
+  }) {
+    final normalizedName = pharmacyName.trim();
+    return normalizedName.isNotEmpty
+        ? normalizedName
+        : pharmacyId.trim().isEmpty
+        ? 'الصيدلية'
+        : 'صيدلية ${pharmacyId.trim()}';
   }
 
   static double itemsSubtotal(OrderModel order) {
@@ -185,7 +186,10 @@ class OrderDisplayHelpers {
     final year = dt.year;
     final hour24 = dt.hour;
     final period = hour24 >= 12 ? 'م' : 'ص';
-    final hour12 = (hour24 % 12 == 0 ? 12 : hour24 % 12).toString().padLeft(2, '0');
+    final hour12 = (hour24 % 12 == 0 ? 12 : hour24 % 12).toString().padLeft(
+      2,
+      '0',
+    );
     final minute = dt.minute.toString().padLeft(2, '0');
     return '$day/$month/$year • $hour12:$minute $period';
   }

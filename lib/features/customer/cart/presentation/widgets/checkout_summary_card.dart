@@ -7,23 +7,13 @@ class CheckoutSummaryCard extends StatelessWidget {
   final double itemsSubtotal;
   final double deliveryFeePerPharmacy;
   final int selectedPharmacyCount;
-  final String selectedPaymentMethod;
-  final ValueChanged<String> onPaymentMethodChanged;
 
   const CheckoutSummaryCard({
     super.key,
     required this.itemsSubtotal,
     required this.deliveryFeePerPharmacy,
     required this.selectedPharmacyCount,
-    required this.selectedPaymentMethod,
-    required this.onPaymentMethodChanged,
   });
-
-  static const List<String> paymentOptions = [
-    'دفع عند الاستلام',
-    'بطاقة بنكية (Paymob)',
-    'محفظة إلكترونية (Paymob - تشمل Vodafone Cash)',
-  ];
 
   @override
   Widget build(BuildContext context) {
@@ -59,30 +49,10 @@ class CheckoutSummaryCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: paymentOptions.map((method) {
-              final isSelected = selectedPaymentMethod == method;
-              return ChoiceChip(
-                label: Text(
-                  switch (method) {
-                    'دفع عند الاستلام' => l10n.cashOnDelivery,
-                    'بطاقة بنكية (Paymob)' => l10n.cardPaymob,
-                    _ => l10n.walletPaymob,
-                  },
-                ),
-                selected: isSelected,
-                onSelected: (_) => onPaymentMethodChanged(method),
-                selectedColor: AppColors.primary,
-                backgroundColor: AppColors.surface,
-                labelStyle: TextStyle(
-                  color: isSelected ? Colors.white : AppColors.textPrimary,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                ),
-              );
-            }).toList(),
+          Chip(
+            avatar: const Icon(Icons.payments_outlined, size: 18),
+            label: Text(l10n.cashOnDelivery),
+            backgroundColor: AppColors.surface,
           ),
 
           const Divider(height: 24, color: Color(0xFFF1F5F9)),

@@ -200,18 +200,6 @@ abstract class AppLocalizations {
   /// **'Cash on delivery'**
   String get cashOnDelivery;
 
-  /// No description provided for @cardPaymob.
-  ///
-  /// In en, this message translates to:
-  /// **'Bank card (Paymob)'**
-  String get cardPaymob;
-
-  /// No description provided for @walletPaymob.
-  ///
-  /// In en, this message translates to:
-  /// **'Mobile wallet (Paymob / Vodafone Cash)'**
-  String get walletPaymob;
-
   /// No description provided for @invoiceSummary.
   ///
   /// In en, this message translates to:
@@ -461,7 +449,7 @@ abstract class AppLocalizations {
   /// No description provided for @locationUpdated.
   ///
   /// In en, this message translates to:
-  /// **'Location updated; pharmacies are sorted by distance'**
+  /// **'Location updated; showing pharmacies within 15 km'**
   String get locationUpdated;
 
   /// No description provided for @useMyLocation.
@@ -482,23 +470,113 @@ abstract class AppLocalizations {
   /// **'Location permission was denied'**
   String get locationPermissionDenied;
 
+  /// No description provided for @locationPermissionPermanentlyDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Location permission is permanently denied. Open settings to allow it.'**
+  String get locationPermissionPermanentlyDenied;
+
+  /// No description provided for @locationRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow location access to see nearby pharmacies.'**
+  String get locationRequired;
+
+  /// No description provided for @retryLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get retryLocation;
+
+  /// No description provided for @openSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Open settings'**
+  String get openSettings;
+
+  /// No description provided for @openSettingsFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open location settings'**
+  String get openSettingsFailed;
+
+  /// No description provided for @noNearbyPharmacies.
+  ///
+  /// In en, this message translates to:
+  /// **'No pharmacies with valid locations were found within 15 km.'**
+  String get noNearbyPharmacies;
+
+  /// No description provided for @pharmacyLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load nearby pharmacies'**
+  String get pharmacyLoadFailed;
+
   /// No description provided for @locationRequestFailed.
   ///
   /// In en, this message translates to:
   /// **'Could not determine your location: {error}'**
   String locationRequestFailed(Object error);
 
-  /// No description provided for @withinFiveKm.
+  /// No description provided for @within15Km.
   ///
   /// In en, this message translates to:
-  /// **'Within 5 km'**
-  String get withinFiveKm;
+  /// **'Within 15 km'**
+  String get within15Km;
 
-  /// No description provided for @allPharmacies.
+  /// No description provided for @reviewsTitle.
   ///
   /// In en, this message translates to:
-  /// **'All Pharmacies'**
-  String get allPharmacies;
+  /// **'Customer reviews'**
+  String get reviewsTitle;
+
+  /// No description provided for @noReviews.
+  ///
+  /// In en, this message translates to:
+  /// **'No reviews yet'**
+  String get noReviews;
+
+  /// No description provided for @reviewsLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load reviews: {error}'**
+  String reviewsLoadFailed(Object error);
+
+  /// No description provided for @ratePharmacy.
+  ///
+  /// In en, this message translates to:
+  /// **'Rate pharmacy'**
+  String get ratePharmacy;
+
+  /// No description provided for @reviewCommentHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Your experience (optional)'**
+  String get reviewCommentHint;
+
+  /// No description provided for @submitReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Submit review'**
+  String get submitReview;
+
+  /// No description provided for @reviewSubmitted.
+  ///
+  /// In en, this message translates to:
+  /// **'Thank you. Your review was submitted.'**
+  String get reviewSubmitted;
+
+  /// No description provided for @reviewAlreadySubmitted.
+  ///
+  /// In en, this message translates to:
+  /// **'You already reviewed this order.'**
+  String get reviewAlreadySubmitted;
+
+  /// No description provided for @manualReturnSubmitted.
+  ///
+  /// In en, this message translates to:
+  /// **'Your return request was sent for manual review.'**
+  String get manualReturnSubmitted;
 
   /// No description provided for @searchMedicineHint.
   ///
@@ -601,18 +679,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Show nearby pharmacies with faster delivery'**
   String get fastDeliveryHint;
-
-  /// No description provided for @digitalPaymentOnly.
-  ///
-  /// In en, this message translates to:
-  /// **'Digital payment (InstaPay / Vodafone Cash)'**
-  String get digitalPaymentOnly;
-
-  /// No description provided for @digitalPaymentHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Show pharmacies accepting digital payments'**
-  String get digitalPaymentHint;
 
   /// No description provided for @distanceFilter.
   ///
