@@ -1,9 +1,11 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 import 'package:depi_final_project/core/constants/firestore_collections.dart';
 import 'package:depi_final_project/core/constants/firestore_fields.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/data/models/pharmacy_detail_model.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/data/models/pharmacy_inventory_item_model.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/data/repositories/sample_medicines_data.dart';
+
 import 'pharmacy_search_repository.dart';
 
 class FirebasePharmacySearchRepository implements PharmacySearchRepository {
@@ -22,10 +24,7 @@ class FirebasePharmacySearchRepository implements PharmacySearchRepository {
       isOpen: true,
       isVerified: true,
       deliveryTime: '15-20 دقيقة',
-      paymentMethods: const [
-        'إكسترا باي InstaPay',
-        'دفع عند الاستلام',
-      ],
+      paymentMethods: const ['إكسترا باي InstaPay', 'دفع عند الاستلام'],
       createdAt: DateTime.now(),
       updatedAt: DateTime.now(),
     ),
@@ -72,10 +71,7 @@ class FirebasePharmacySearchRepository implements PharmacySearchRepository {
       isOpen: true,
       isVerified: true,
       deliveryTime: '30-40 دقيقة',
-      paymentMethods: const [
-        'فودافون كاش',
-        'دفع عند الاستلام',
-      ],
+      paymentMethods: const ['فودافون كاش', 'دفع عند الاستلام'],
       createdAt: DateTime.now(),
       updatedAt: DateTime.now(),
     ),
@@ -105,9 +101,7 @@ class FirebasePharmacySearchRepository implements PharmacySearchRepository {
       isOpen: false, // Closed for testing open-only filter
       isVerified: false, // Unverified for testing verified-only filter
       deliveryTime: '35-45 دقيقة',
-      paymentMethods: const [
-        'دفع عند الاستلام',
-      ],
+      paymentMethods: const ['دفع عند الاستلام'],
       createdAt: DateTime.now(),
       updatedAt: DateTime.now(),
     ),
@@ -136,35 +130,67 @@ class FirebasePharmacySearchRepository implements PharmacySearchRepository {
 
   @override
   Stream<List<PharmacyDetailModel>> getPharmaciesStream() async* {
-    await for (final snapshot in _firestore
-        .collection(FirestoreCollections.pharmacies)
-        .where(FirestoreFields.isActive, isEqualTo: true)
-        .snapshots()) {
-      yield snapshot.docs
-          .map(
-            (doc) => PharmacyDetailModel.fromMap(
-              doc.data(),
-              documentId: doc.id,
-            ),
-          )
-          .toList();
+    final pharmaciesById = <String, PharmacyDetailModel>{};
+    var hasEmittedInitialSnapshot = false;
+    await for (final snapshot
+        in _firestore
+            .collection(FirestoreCollections.pharmacies)
+            .where(FirestoreFields.isActive, isEqualTo: true)
+            .snapshots()) {
+      final changes = snapshot.docChanges;
+      if (hasEmittedInitialSnapshot && changes.isEmpty) continue;
+      for (var index = 0; index < changes.length; index++) {
+        final change = changes[index];
+        if (change.type == DocumentChangeType.removed) {
+          pharmaciesById.remove(change.doc.id);
+        } else {
+          final data = change.doc.data();
+          if (data == null) {
+            pharmaciesById.remove(change.doc.id);
+          } else {
+            pharmaciesById[change.doc.id] = PharmacyDetailModel.fromMap(
+              data,
+              documentId: change.doc.id,
+            );
+          }
+        }
+        await _yieldToWeb(index);
+      }
+      hasEmittedInitialSnapshot = true;
+      yield List.unmodifiable(pharmaciesById.values);
     }
   }
 
   @override
   Stream<List<PharmacyInventoryItemModel>> getAllInventoriesStream() async* {
-    await for (final snapshot in _firestore
-        .collection(FirestoreCollections.inventory)
-        .where(FirestoreFields.publicVisible, isEqualTo: true)
-        .snapshots()) {
-      yield snapshot.docs
-          .map(
-            (doc) => PharmacyInventoryItemModel.fromMap(
-              doc.data(),
-              documentId: doc.id,
-            ),
-          )
-          .toList();
+    final inventoryById = <String, PharmacyInventoryItemModel>{};
+    var hasEmittedInitialSnapshot = false;
+    await for (final snapshot
+        in _firestore
+            .collection(FirestoreCollections.inventory)
+            .where(FirestoreFields.publicVisible, isEqualTo: true)
+            .snapshots()) {
+      final changes = snapshot.docChanges;
+      if (hasEmittedInitialSnapshot && changes.isEmpty) continue;
+      for (var index = 0; index < changes.length; index++) {
+        final change = changes[index];
+        if (change.type == DocumentChangeType.removed) {
+          inventoryById.remove(change.doc.id);
+        } else {
+          final data = change.doc.data();
+          if (data == null) {
+            inventoryById.remove(change.doc.id);
+          } else {
+            inventoryById[change.doc.id] = PharmacyInventoryItemModel.fromMap(
+              data,
+              documentId: change.doc.id,
+            );
+          }
+        }
+        await _yieldToWeb(index);
+      }
+      hasEmittedInitialSnapshot = true;
+      yield List.unmodifiable(inventoryById.values);
     }
   }
 
@@ -176,10 +202,7 @@ class FirebasePharmacySearchRepository implements PharmacySearchRepository {
         .get();
     return snapshot.docs
         .map(
-          (doc) => PharmacyDetailModel.fromMap(
-            doc.data(),
-            documentId: doc.id,
-          ),
+          (doc) => PharmacyDetailModel.fromMap(doc.data(), documentId: doc.id),
         )
         .toList();
   }
@@ -201,5 +224,11 @@ class FirebasePharmacySearchRepository implements PharmacySearchRepository {
           ),
         )
         .toList();
+  }
+
+  static Future<void> _yieldToWeb(int index) async {
+    if (kIsWeb && index > 0 && index % 256 == 0) {
+      await Future<void>.delayed(Duration.zero);
+    }
   }
 }

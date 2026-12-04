@@ -15,6 +15,12 @@ class PharmacyDetailsCubit extends Cubit<PharmacyDetailsState> {
   final MedicineApiService medicineApiService;
   StreamSubscription<PharmacyDetailModel>? _pharmacySubscription;
   StreamSubscription<List<PharmacyInventoryItemModel>>? _inventorySubscription;
+  Timer? _inventoryRefreshTimer;
+  List<PharmacyInventoryItemModel>? _pendingInventories;
+  List<PharmacyInventoryItemModel>? _lastReceivedInventories;
+  List<PharmacyInventoryItemModel>? _catalogItems;
+  String? _catalogPharmacyId;
+  bool _inventoryRefreshRunning = false;
   int _priceRefreshGeneration = 0;
 
   PharmacyDetailsCubit({
@@ -44,6 +50,12 @@ class PharmacyDetailsCubit extends Cubit<PharmacyDetailsState> {
        );
 
   void loadPharmacyDetails(String pharmacyId) {
+    _inventoryRefreshTimer?.cancel();
+    _pendingInventories = null;
+    _lastReceivedInventories = null;
+    _catalogItems = null;
+    _catalogPharmacyId = pharmacyId;
+    _priceRefreshGeneration++;
     emit(state.copyWith(status: PharmacyDetailsStatus.loading));
 
     _pharmacySubscription?.cancel();
@@ -69,7 +81,7 @@ class PharmacyDetailsCubit extends Cubit<PharmacyDetailsState> {
         .getPharmacyInventoryStream(pharmacyId)
         .listen(
           (items) {
-            unawaited(_applyOfficialPrices(items, pharmacyId));
+            _queueInventoryRefresh(items);
           },
           onError: (dynamic error) {
             emit(
@@ -82,16 +94,67 @@ class PharmacyDetailsCubit extends Cubit<PharmacyDetailsState> {
         );
   }
 
+  void _queueInventoryRefresh(List<PharmacyInventoryItemModel> items) {
+    if (_sameInventorySnapshot(_lastReceivedInventories, items)) return;
+    final isInitialSnapshot = _lastReceivedInventories == null;
+    _lastReceivedInventories = List.unmodifiable(items);
+    _pendingInventories = items;
+    _inventoryRefreshTimer?.cancel();
+    if (isInitialSnapshot) {
+      unawaited(_drainInventoryRefreshes());
+      return;
+    }
+    _inventoryRefreshTimer = Timer(const Duration(milliseconds: 120), () {
+      unawaited(_drainInventoryRefreshes());
+    });
+  }
+
+  Future<void> _drainInventoryRefreshes() async {
+    if (_inventoryRefreshRunning || isClosed) return;
+    _inventoryRefreshRunning = true;
+    try {
+      while (_pendingInventories != null && !isClosed) {
+        final items = _pendingInventories!;
+        _pendingInventories = null;
+        final pharmacyId = state.pharmacy?.id;
+        if (pharmacyId != null) {
+          await _applyOfficialPrices(items, pharmacyId);
+        }
+      }
+    } finally {
+      _inventoryRefreshRunning = false;
+      if (_pendingInventories != null && !isClosed) {
+        unawaited(_drainInventoryRefreshes());
+      }
+    }
+  }
+
   Future<void> _applyOfficialPrices(
     List<PharmacyInventoryItemModel> items,
     String pharmacyId,
   ) async {
     final generation = ++_priceRefreshGeneration;
     try {
-      final pricedItems = await medicineApiService.loadUnifiedCatalog(
-        pharmacyId: pharmacyId,
-        firestoreInventory: items,
-      );
+      final List<PharmacyInventoryItemModel> pricedItems;
+      if (_catalogItems == null || _catalogPharmacyId != pharmacyId) {
+        final catalog = await medicineApiService.loadUnifiedCatalog(
+          pharmacyId: pharmacyId,
+          firestoreInventory: items,
+        );
+        if (isClosed || generation != _priceRefreshGeneration) return;
+        _catalogItems = catalog
+            .where((item) => !item.stockVerified)
+            .toList(growable: false);
+        _catalogPharmacyId = pharmacyId;
+        pricedItems = catalog;
+      } else {
+        final inventory = await medicineApiService.applyOfficialPrices(items);
+        if (isClosed || generation != _priceRefreshGeneration) return;
+        pricedItems = medicineApiService.mergeInventoryAndCatalog(
+          inventory: inventory,
+          catalog: _catalogItems!,
+        );
+      }
       if (isClosed || generation != _priceRefreshGeneration) return;
       emit(
         state.copyWith(
@@ -115,6 +178,38 @@ class PharmacyDetailsCubit extends Cubit<PharmacyDetailsState> {
         ),
       );
     }
+  }
+
+  static bool _sameInventorySnapshot(
+    List<PharmacyInventoryItemModel>? previous,
+    List<PharmacyInventoryItemModel> current,
+  ) {
+    if (previous == null || previous.length != current.length) return false;
+    final previousById = {for (final item in previous) item.id: item};
+    if (previousById.length != current.length) return false;
+    for (final item in current) {
+      final old = previousById[item.id];
+      if (old == null ||
+          old.pharmacyId != item.pharmacyId ||
+          old.medicineId != item.medicineId ||
+          old.name != item.name ||
+          old.genericName != item.genericName ||
+          old.description != item.description ||
+          old.category != item.category ||
+          old.price != item.price ||
+          old.priceVerified != item.priceVerified ||
+          old.quantity != item.quantity ||
+          old.reservedQuantity != item.reservedQuantity ||
+          old.stockVerified != item.stockVerified ||
+          old.unitDescription != item.unitDescription ||
+          old.form != item.form ||
+          old.iconType != item.iconType ||
+          old.isAvailable != item.isAvailable ||
+          old.publicVisible != item.publicVisible) {
+        return false;
+      }
+    }
+    return true;
   }
 
   void selectCategory(String category) {
@@ -299,6 +394,7 @@ class PharmacyDetailsCubit extends Cubit<PharmacyDetailsState> {
 
   @override
   Future<void> close() {
+    _inventoryRefreshTimer?.cancel();
     _pharmacySubscription?.cancel();
     _inventorySubscription?.cancel();
     return super.close();

@@ -31,6 +31,10 @@ class PharmacySearchCubit extends Cubit<PharmacySearchState> {
   StreamSubscription<List<PharmacyDetailModel>>? _pharmaciesSubscription;
   StreamSubscription<List<PharmacyInventoryItemModel>>?
   _inventoriesSubscription;
+  Timer? _inventoryRefreshTimer;
+  List<PharmacyInventoryItemModel>? _pendingInventories;
+  List<PharmacyInventoryItemModel>? _lastReceivedInventories;
+  bool _inventoryRefreshRunning = false;
   int _priceRefreshGeneration = 0;
 
   PharmacySearchCubit({
@@ -66,6 +70,10 @@ class PharmacySearchCubit extends Cubit<PharmacySearchState> {
   }
 
   void loadData() {
+    _inventoryRefreshTimer?.cancel();
+    _pendingInventories = null;
+    _lastReceivedInventories = null;
+    _priceRefreshGeneration++;
     emit(state.copyWith(status: PharmacySearchStatus.loading));
 
     _pharmaciesSubscription?.cancel();
@@ -103,7 +111,7 @@ class PharmacySearchCubit extends Cubit<PharmacySearchState> {
 
     _inventoriesSubscription = repository.getAllInventoriesStream().listen(
       (inventories) {
-        unawaited(_applyOfficialPrices(inventories));
+        _queueInventoryRefresh(inventories);
       },
       onError: (dynamic error) {
         emit(
@@ -116,13 +124,40 @@ class PharmacySearchCubit extends Cubit<PharmacySearchState> {
     );
   }
 
+  void _queueInventoryRefresh(List<PharmacyInventoryItemModel> inventories) {
+    if (_sameInventorySnapshot(_lastReceivedInventories, inventories)) return;
+    _lastReceivedInventories = List.unmodifiable(inventories);
+    _pendingInventories = inventories;
+    _inventoryRefreshTimer?.cancel();
+    _inventoryRefreshTimer = Timer(const Duration(milliseconds: 120), () {
+      unawaited(_drainInventoryRefreshes());
+    });
+  }
+
+  Future<void> _drainInventoryRefreshes() async {
+    if (_inventoryRefreshRunning || isClosed) return;
+    _inventoryRefreshRunning = true;
+    try {
+      while (_pendingInventories != null && !isClosed) {
+        final inventories = _pendingInventories!;
+        _pendingInventories = null;
+        await _applyOfficialPrices(inventories);
+      }
+    } finally {
+      _inventoryRefreshRunning = false;
+      if (_pendingInventories != null && !isClosed) {
+        unawaited(_drainInventoryRefreshes());
+      }
+    }
+  }
+
   Future<void> _applyOfficialPrices(
     List<PharmacyInventoryItemModel> inventories,
   ) async {
     final generation = ++_priceRefreshGeneration;
     try {
-      final pricedInventories = await medicineApiService.loadUnifiedCatalog(
-        firestoreInventory: inventories,
+      final pricedInventories = await medicineApiService.applyOfficialPrices(
+        inventories,
       );
       if (isClosed || generation != _priceRefreshGeneration) return;
       emit(
@@ -151,6 +186,38 @@ class PharmacySearchCubit extends Cubit<PharmacySearchState> {
         ),
       );
     }
+  }
+
+  static bool _sameInventorySnapshot(
+    List<PharmacyInventoryItemModel>? previous,
+    List<PharmacyInventoryItemModel> current,
+  ) {
+    if (previous == null || previous.length != current.length) return false;
+    final previousById = {for (final item in previous) item.id: item};
+    if (previousById.length != current.length) return false;
+    for (final item in current) {
+      final old = previousById[item.id];
+      if (old == null ||
+          old.pharmacyId != item.pharmacyId ||
+          old.medicineId != item.medicineId ||
+          old.name != item.name ||
+          old.genericName != item.genericName ||
+          old.description != item.description ||
+          old.category != item.category ||
+          old.price != item.price ||
+          old.priceVerified != item.priceVerified ||
+          old.quantity != item.quantity ||
+          old.reservedQuantity != item.reservedQuantity ||
+          old.stockVerified != item.stockVerified ||
+          old.unitDescription != item.unitDescription ||
+          old.form != item.form ||
+          old.iconType != item.iconType ||
+          old.isAvailable != item.isAvailable ||
+          old.publicVisible != item.publicVisible) {
+        return false;
+      }
+    }
+    return true;
   }
 
   void updateSearchQuery(String query) {
@@ -505,6 +572,7 @@ class PharmacySearchCubit extends Cubit<PharmacySearchState> {
 
   @override
   Future<void> close() {
+    _inventoryRefreshTimer?.cancel();
     _pharmaciesSubscription?.cancel();
     _inventoriesSubscription?.cancel();
     return super.close();
