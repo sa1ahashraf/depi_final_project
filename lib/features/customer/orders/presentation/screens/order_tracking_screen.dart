@@ -6,12 +6,14 @@ import 'package:depi_final_project/core/theme/app_colors.dart';
 import 'package:depi_final_project/core/theme/app_styles.dart';
 import 'package:depi_final_project/core/widgets/dialogs/app_dialogs.dart';
 import 'package:depi_final_project/core/widgets/feedback/app_feedback.dart';
+import 'package:depi_final_project/core/utils/localized_currency.dart';
 import 'package:depi_final_project/features/customer/cart/logic/cubits/customer_cart_cubit.dart';
 import 'package:depi_final_project/features/customer/cart/presentation/screens/customer_cart_screen.dart';
 import 'package:depi_final_project/features/customer/orders/data/models/order_display_helpers.dart';
 import 'package:depi_final_project/features/customer/orders/logic/cubits/customer_orders_cubit.dart';
 import 'package:depi_final_project/features/customer/orders/presentation/widgets/order_status_badge.dart';
 import 'package:depi_final_project/features/customer/orders/presentation/widgets/order_tracking_timeline.dart';
+import 'package:depi_final_project/features/customer/shared/widgets/customer_bottom_nav_bar.dart';
 
 class OrderTrackingScreen extends StatelessWidget {
   final String orderId;
@@ -29,8 +31,11 @@ class OrderTrackingScreen extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: AppColors.background,
+      bottomNavigationBar: const CustomerBottomNavBar(currentIndex: 2),
       appBar: AppBar(
-        title: Text('تتبع الطلب ${OrderDisplayHelpers.shortOrderCode(orderId)}'),
+        title: Text(
+          'تتبع الطلب ${OrderDisplayHelpers.shortOrderCode(orderId)}',
+        ),
       ),
       body: StreamBuilder<OrderModel?>(
         initialData: initialOrder,
@@ -177,23 +182,23 @@ class OrderTrackingScreen extends StatelessWidget {
                                           order.items[i].medicineName,
                                           style: AppTextStyles.labelLarge
                                               .copyWith(
-                                            fontWeight: FontWeight.bold,
-                                            fontSize: 13.5,
-                                          ),
+                                                fontWeight: FontWeight.bold,
+                                                fontSize: 13.5,
+                                              ),
                                         ),
                                         Text(
-                                          '${order.items[i].strength} • ${order.items[i].unitPrice.toStringAsFixed(0)} ج.م × ${order.items[i].quantity}',
+                                          '${order.items[i].strength} • ${context.formatEgp(order.items[i].unitPrice)} × ${order.items[i].quantity}',
                                           style: AppTextStyles.bodySmall
                                               .copyWith(
-                                            color: const Color(0xFF64748B),
-                                            fontSize: 11.5,
-                                          ),
+                                                color: const Color(0xFF64748B),
+                                                fontSize: 11.5,
+                                              ),
                                         ),
                                       ],
                                     ),
                                   ),
                                   Text(
-                                    '${order.items[i].subtotal.toStringAsFixed(0)} ج.م',
+                                    context.formatEgp(order.items[i].subtotal),
                                     style: AppTextStyles.labelLarge.copyWith(
                                       color: AppColors.primary,
                                       fontWeight: FontWeight.bold,
@@ -281,14 +286,30 @@ class OrderTrackingScreen extends StatelessWidget {
                           children: [
                             _CostRow(
                               label: 'مجموع الأدوية',
-                              value: '${subtotal.toStringAsFixed(0)} ج.م',
+                              value: context.formatEgp(subtotal),
                             ),
                             const SizedBox(height: 6),
                             _CostRow(
                               label: 'رسوم التوصيل',
-                              value:
-                                  '${order.deliveryFee.toStringAsFixed(0)} ج.م',
+                              value: context.formatEgp(order.deliveryFee),
                             ),
+                            const SizedBox(height: 6),
+                            _CostRow(
+                              label: 'حالة الدفع',
+                              value: order.isRefunded
+                                  ? 'تم الاسترداد (${order.paymentMethodLabel})'
+                                  : order.isPaid
+                                  ? 'تم الدفع (${order.paymentMethodLabel})'
+                                  : order.paymentMethodLabel,
+                            ),
+                            if (order.paymentTransactionId != null &&
+                                order.paymentTransactionId!.isNotEmpty) ...[
+                              const SizedBox(height: 4),
+                              _CostRow(
+                                label: 'مرجع العملية',
+                                value: order.paymentTransactionId!,
+                              ),
+                            ],
                             const Divider(height: 18, color: Color(0xFFE2E8F0)),
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -306,7 +327,7 @@ class OrderTrackingScreen extends StatelessWidget {
                                 ),
                                 const SizedBox(width: 8),
                                 Text(
-                                  '${finalTotal.toStringAsFixed(0)} ج.م',
+                                  context.formatEgp(finalTotal),
                                   style: AppTextStyles.headlineSmall.copyWith(
                                     color: AppColors.primary,
                                     fontWeight: FontWeight.w800,
@@ -370,47 +391,97 @@ class OrderTrackingScreen extends StatelessWidget {
                               ),
                             ),
                           )
-                        : SizedBox(
-                            width: double.infinity,
-                            height: 48,
-                            child: ElevatedButton.icon(
-                              onPressed: () {
-                                final cartCubit =
-                                    context.read<CustomerCartCubit>();
-                                final added = ordersCubit.reorderToCart(
-                                  order,
-                                  cartCubit,
-                                );
-                                if (added > 0) {
-                                  AppFeedback.showSnackBar(
-                                    context,
-                                    'تمت إضافة الأدوية إلى سلة المشتريات',
-                                    type: FeedbackType.success,
-                                  );
-                                  Navigator.of(context).push(
-                                    MaterialPageRoute(
-                                      builder: (_) =>
-                                          const CustomerCartScreen(),
+                        : Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (order.status == OrderStatus.completed &&
+                                  !order.isRefunded) ...[
+                                SizedBox(
+                                  width: double.infinity,
+                                  height: 44,
+                                  child: OutlinedButton.icon(
+                                    onPressed: () async {
+                                      final confirmed =
+                                          await DialogHelper.showConfirmation(
+                                            context,
+                                            title: 'طلب إرجاع واسترداد',
+                                            message: 'هل تريد تقديم طلب إرجاع واسترداد قيمة هذا الطلب؟',
+                                          );
+                                      if (confirmed == true &&
+                                          context.mounted) {
+                                        final ok = await ordersCubit
+                                            .requestReturn(
+                                              order.id,
+                                              'طلب إرجاع من العميل',
+                                            );
+                                        if (ok && context.mounted) {
+                                          AppFeedback.showSnackBar(
+                                            context,
+                                            'تم تسجيل طلب الإرجاع واسترداد المبلغ',
+                                            type: FeedbackType.information,
+                                          );
+                                        }
+                                      }
+                                    },
+                                    icon: const Icon(
+                                      Icons.assignment_return_outlined,
                                     ),
-                                  );
-                                } else {
-                                  AppFeedback.showSnackBar(
-                                    context,
-                                    'الأدوية غير متوفرة حالياً',
-                                    type: FeedbackType.information,
-                                  );
-                                }
-                              },
-                              icon: const Icon(Icons.replay_rounded),
-                              label: const Text('إعادة طلب نفس الأدوية'),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: AppColors.primary,
-                                foregroundColor: Colors.white,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14),
+                                    label: const Text('طلب إرجاع واسترداد'),
+                                    style: OutlinedButton.styleFrom(
+                                      foregroundColor: AppColors.warning,
+                                      side: const BorderSide(
+                                        color: AppColors.warning,
+                                      ),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(14),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                              ],
+                              SizedBox(
+                                width: double.infinity,
+                                height: 48,
+                                child: ElevatedButton.icon(
+                                  onPressed: () async {
+                                    final cartCubit = context
+                                        .read<CustomerCartCubit>();
+                                    final added = await ordersCubit
+                                        .reorderToCart(order, cartCubit);
+                                    if (!context.mounted) return;
+                                    if (added > 0) {
+                                      AppFeedback.showSnackBar(
+                                        context,
+                                        'تمت إضافة الأدوية إلى سلة المشتريات',
+                                        type: FeedbackType.success,
+                                      );
+                                      Navigator.of(context).push(
+                                        MaterialPageRoute(
+                                          builder: (_) =>
+                                              const CustomerCartScreen(),
+                                        ),
+                                      );
+                                    } else {
+                                      AppFeedback.showSnackBar(
+                                        context,
+                                        'الأدوية غير متوفرة حالياً',
+                                        type: FeedbackType.information,
+                                      );
+                                    }
+                                  },
+                                  icon: const Icon(Icons.replay_rounded),
+                                  label: const Text('إعادة طلب نفس الأدوية'),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: AppColors.primary,
+                                    foregroundColor: Colors.white,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(14),
+                                    ),
+                                  ),
                                 ),
                               ),
-                            ),
+                            ],
                           ),
                   ),
                 ),
@@ -446,9 +517,7 @@ class _CostRow extends StatelessWidget {
         const SizedBox(width: 8),
         Text(
           value,
-          style: AppTextStyles.labelLarge.copyWith(
-            fontWeight: FontWeight.w600,
-          ),
+          style: AppTextStyles.labelLarge.copyWith(fontWeight: FontWeight.w600),
         ),
       ],
     );

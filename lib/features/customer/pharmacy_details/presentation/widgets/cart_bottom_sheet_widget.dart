@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:depi_final_project/core/theme/app_colors.dart';
 import 'package:depi_final_project/core/theme/app_styles.dart';
+import 'package:depi_final_project/core/utils/localized_currency.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/data/models/cart_item_model.dart';
 
 class CartBottomSheetWidget extends StatefulWidget {
@@ -420,7 +421,7 @@ class _CartBottomSheetWidgetState extends State<CartBottomSheetWidget> {
                                               textAlign: TextAlign.right,
                                             ),
                                             Text(
-                                              '${cartItem.item.price.toStringAsFixed(0)} ج.م × ${cartItem.quantity} = ${cartItem.totalPrice.toStringAsFixed(0)} ج.م',
+                                              '${context.formatEgp(cartItem.item.price)} × ${cartItem.quantity} = ${context.formatEgp(cartItem.totalPrice)}',
                                               style: AppTextStyles.bodySmall
                                                   .copyWith(
                                                 color: AppColors.primary,
@@ -456,7 +457,7 @@ class _CartBottomSheetWidgetState extends State<CartBottomSheetWidget> {
                                   MainAxisAlignment.spaceBetween,
                               children: [
                                 Text(
-                                  '${groupSubtotal.toStringAsFixed(0)} ج.م',
+                                  context.formatEgp(groupSubtotal),
                                   style: const TextStyle(
                                     fontWeight: FontWeight.bold,
                                     fontSize: 13,
@@ -492,7 +493,7 @@ class _CartBottomSheetWidgetState extends State<CartBottomSheetWidget> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  '${selectedTotal.toStringAsFixed(0)} ج.م',
+                  context.formatEgp(selectedTotal),
                   style: AppTextStyles.headlineSmall.copyWith(
                     fontWeight: FontWeight.w800,
                     color: AppColors.primary,
@@ -554,6 +555,7 @@ class _CartBottomSheetWidgetState extends State<CartBottomSheetWidget> {
               ),
               child: Text(
                 _checkoutButtonLabel(
+                  context,
                   groupedItems,
                   _selectedPharmacyIds,
                   selectedTotal,
@@ -579,6 +581,7 @@ class _CartBottomSheetWidgetState extends State<CartBottomSheetWidget> {
   }
 
   String _checkoutButtonLabel(
+    BuildContext context,
     Map<String, List<CartItemModel>> groupedItems,
     Set<String> selectedIds,
     double total,
@@ -590,11 +593,11 @@ class _CartBottomSheetWidgetState extends State<CartBottomSheetWidget> {
       final phId = selectedIds.first;
       final phName =
           groupedItems[phId]?.first.effectivePharmacyName ?? 'الصيدلية';
-      return 'متابعة طلب $phName (${total.toStringAsFixed(0)} ج.م)';
+      return 'متابعة طلب $phName (${context.formatEgp(total)})';
     }
     if (selectedIds.length == groupedItems.length) {
-      return 'إتمام الطلب لجميع الصيدليات (${total.toStringAsFixed(0)} ج.م)';
+      return 'إتمام الطلب لجميع الصيدليات (${context.formatEgp(total)})';
     }
-    return 'إتمام طلب الصيدليات المحددة (${selectedIds.length}) (${total.toStringAsFixed(0)} ج.م)';
+    return 'إتمام طلب الصيدليات المحددة (${selectedIds.length}) (${context.formatEgp(total)})';
   }
 }

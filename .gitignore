@@ -25,6 +25,9 @@ migrate_working_dir/
 
 # Flutter/Dart/Pub related
 **/doc/api/
+functions/node_modules/
+functions/.env*
+functions/.secret.local
 **/ios/Flutter/.last_build_id
 .dart_tool/
 .flutter-plugins-dependencies

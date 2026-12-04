@@ -1,5 +1,6 @@
 import 'package:depi_final_project/core/routing/app_router.dart';
 import 'package:depi_final_project/core/enums/pharmacy_status.dart';
+import 'package:depi_final_project/core/models/user_model.dart';
 import 'package:depi_final_project/features/authentication/authentication/data/auth_error_mapper.dart';
 import 'package:depi_final_project/features/authentication/authentication/data/models/auth_destination.dart';
 import 'package:depi_final_project/features/authentication/authentication/data/models/pharmacy_approval_info.dart';
@@ -110,6 +111,18 @@ class _FakeAuthRepository implements AuthRepository {
 
   @override
   String? get currentEmail => null;
+
+  @override
+  String? get currentDisplayName => null;
+
+  @override
+  String? get currentUserId => null;
+
+  @override
+  UserModel? get currentUser => null;
+
+  @override
+  Future<UserModel?> fetchCurrentUserProfile() async => null;
 
   @override
   Future<AuthDestination> resolveSession() {

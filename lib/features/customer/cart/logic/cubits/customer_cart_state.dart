@@ -4,10 +4,14 @@ import 'package:depi_final_project/features/customer/pharmacy_details/data/model
 class CustomerCartState {
   final Map<String, CartItemModel> items;
   final Set<String> selectedPharmacyIds;
+  final String? priceRefreshError;
+  final String? cartPersistenceError;
 
   const CustomerCartState({
     this.items = const {},
     this.selectedPharmacyIds = const {},
+    this.priceRefreshError,
+    this.cartPersistenceError,
   });
 
   bool get isEmpty => items.isEmpty;
@@ -65,6 +69,21 @@ class CustomerCartState {
     return pharmacyGroups.where((g) => g.isSelected).length;
   }
 
+  bool get hasUnavailableItems => items.values.any(
+    (cartItem) =>
+        !cartItem.item.canPurchase ||
+        cartItem.quantity > cartItem.item.availableQuantity,
+  );
+
+  bool get hasUnavailableSelectedItems => pharmacyGroups
+      .where((group) => group.isSelected)
+      .expand((group) => group.items)
+      .any(
+        (cartItem) =>
+            !cartItem.item.canPurchase ||
+            cartItem.quantity > cartItem.item.availableQuantity,
+      );
+
   bool get isAllSelected {
     if (pharmacyGroups.isEmpty) return false;
     return pharmacyGroups.every((g) => g.isSelected);
@@ -73,10 +92,20 @@ class CustomerCartState {
   CustomerCartState copyWith({
     Map<String, CartItemModel>? items,
     Set<String>? selectedPharmacyIds,
+    String? priceRefreshError,
+    String? cartPersistenceError,
+    bool clearPriceRefreshError = false,
+    bool clearCartPersistenceError = false,
   }) {
     return CustomerCartState(
       items: items ?? this.items,
       selectedPharmacyIds: selectedPharmacyIds ?? this.selectedPharmacyIds,
+      priceRefreshError: clearPriceRefreshError
+          ? null
+          : priceRefreshError ?? this.priceRefreshError,
+      cartPersistenceError: clearCartPersistenceError
+          ? null
+          : cartPersistenceError ?? this.cartPersistenceError,
     );
   }
 }

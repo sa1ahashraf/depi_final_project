@@ -8,6 +8,7 @@ import 'package:depi_final_project/core/models/address_model.dart';
 import 'package:depi_final_project/core/models/order_item_model.dart';
 import 'package:depi_final_project/core/models/order_model.dart';
 import 'package:depi_final_project/features/customer/cart/data/models/cart_pharmacy_group.dart';
+import 'package:depi_final_project/features/customer/cart/data/services/paymob_service.dart';
 import 'customer_order_repository.dart';
 
 class FirebaseCustomerOrderRepository implements CustomerOrderRepository {
@@ -15,6 +16,7 @@ class FirebaseCustomerOrderRepository implements CustomerOrderRepository {
   final FirebaseAuth? _authOverride;
   final String? customerIdOverride;
   final bool enableFirestoreSync;
+  String? _authenticatedCustomerId;
 
   final List<OrderModel> _localOrders = [];
   final List<AddressModel> _localAddresses = [];
@@ -34,6 +36,18 @@ class FirebaseCustomerOrderRepository implements CustomerOrderRepository {
     if (seedDemoData) {
       _seedInitialDemoData();
     }
+  }
+
+  @override
+  void setAuthenticatedCustomerId(String? customerId) {
+    final normalized =
+        (customerId != null && customerId.isNotEmpty) ? customerId : null;
+    if (_authenticatedCustomerId != normalized) {
+      _localOrders.removeWhere((o) => o.customerId != normalized);
+      _localAddresses.removeWhere((a) => a.userId != normalized);
+      _emitLocalOrders();
+    }
+    _authenticatedCustomerId = normalized;
   }
 
   FirebaseFirestore? _tryGetFirestore() {
@@ -60,6 +74,9 @@ class FirebaseCustomerOrderRepository implements CustomerOrderRepository {
   String get currentCustomerId {
     if (customerIdOverride != null && customerIdOverride!.isNotEmpty) {
       return customerIdOverride!;
+    }
+    if (_authenticatedCustomerId != null && _authenticatedCustomerId!.isNotEmpty) {
+      return _authenticatedCustomerId!;
     }
     final uid = _tryGetAuth()?.currentUser?.uid;
     if (uid != null && uid.isNotEmpty) {
@@ -170,9 +187,21 @@ class FirebaseCustomerOrderRepository implements CustomerOrderRepository {
     required List<CartPharmacyGroup> pharmacyGroups,
     required Map<String, dynamic> deliveryAddress,
     double deliveryFeePerPharmacy = 15.0,
+    String paymentMethod = 'cash_on_delivery',
+    String paymentStatus = 'unpaid',
+    String? paymentTransactionId,
+    DateTime? paidAt,
   }) async {
     if (pharmacyGroups.isEmpty) {
       throw ArgumentError('لا يمكن إنشاء طلب بدون اختيار صيدلية واحدة على الأقل.');
+    }
+    if (paymentMethod != 'cash_on_delivery' ||
+        paymentStatus != 'unpaid' ||
+        paymentTransactionId != null ||
+        paidAt != null) {
+      throw StateError(
+        'حالة الدفع تُحدّد عبر خادم Paymob فقط ولا يمكن تعيينها من التطبيق.',
+      );
     }
 
     final now = DateTime.now();
@@ -219,6 +248,10 @@ class FirebaseCustomerOrderRepository implements CustomerOrderRepository {
         deliveryAddress: Map<String, dynamic>.from(deliveryAddress),
         status: OrderStatus.pending,
         rejectionReason: null,
+        paymentMethod: paymentMethod,
+        paymentStatus: paymentStatus,
+        paymentTransactionId: paymentTransactionId,
+        paidAt: paidAt,
         createdAt: now,
         updatedAt: now,
       );
@@ -320,11 +353,19 @@ class FirebaseCustomerOrderRepository implements CustomerOrderRepository {
   @override
   Future<void> cancelOrder(String orderId) async {
     final now = DateTime.now();
+    String? updatedPaymentStatus;
     final idx = _localOrders.indexWhere((o) => o.id == orderId);
     if (idx != -1) {
       final existing = _localOrders[idx];
       if (existing.status != OrderStatus.pending) {
         throw StateError('يمكن إلغاء الطلبات التي مازالت قيد الانتظار فقط.');
+      }
+      if (existing.isPaid) {
+        await PaymobService().refundTransaction(
+          transactionId: existing.paymentTransactionId ?? existing.id,
+          restoreInventory: true,
+        );
+        updatedPaymentStatus = 'refund_pending';
       }
       _localOrders[idx] = OrderModel(
         id: existing.id,
@@ -336,6 +377,66 @@ class FirebaseCustomerOrderRepository implements CustomerOrderRepository {
         deliveryAddress: existing.deliveryAddress,
         status: OrderStatus.cancelled,
         rejectionReason: existing.rejectionReason,
+        paymentMethod: existing.paymentMethod,
+        paymentStatus: updatedPaymentStatus ?? existing.paymentStatus,
+        paymentTransactionId: existing.paymentTransactionId,
+        paidAt: existing.paidAt,
+        createdAt: existing.createdAt,
+        updatedAt: now,
+      );
+      _emitLocalOrders();
+    }
+
+    final firestore = _tryGetFirestore();
+    if (firestore != null) {
+      try {
+        final updateData = <String, dynamic>{
+          FirestoreFields.status: OrderStatus.cancelled.value,
+          FirestoreFields.updatedAt: Timestamp.fromDate(now),
+        };
+        await firestore
+            .collection(FirestoreCollections.orders)
+            .doc(orderId)
+            .update(updateData)
+            .timeout(const Duration(seconds: 4));
+      } catch (_) {
+        // Already updated in local store
+      }
+    }
+  }
+
+  @override
+  Future<void> requestReturn(String orderId, String reason) async {
+    final now = DateTime.now();
+    final idx = _localOrders.indexWhere((o) => o.id == orderId);
+    String updatedPaymentStatus = 'unpaid';
+    if (idx != -1) {
+      final existing = _localOrders[idx];
+      if (existing.status != OrderStatus.completed) {
+        throw StateError('يمكن طلب الإرجاع للطلبات المكتملة فقط.');
+      }
+      if (existing.isPaid) {
+        await PaymobService().refundTransaction(
+          transactionId: existing.paymentTransactionId ?? existing.id,
+        );
+        updatedPaymentStatus = 'refund_pending';
+      } else {
+        updatedPaymentStatus = existing.paymentStatus;
+      }
+      _localOrders[idx] = OrderModel(
+        id: existing.id,
+        customerId: existing.customerId,
+        pharmacyId: existing.pharmacyId,
+        items: existing.items,
+        totalPrice: existing.totalPrice,
+        deliveryFee: existing.deliveryFee,
+        deliveryAddress: existing.deliveryAddress,
+        status: OrderStatus.cancelled,
+        rejectionReason: 'طلب إرجاع: $reason',
+        paymentMethod: existing.paymentMethod,
+        paymentStatus: updatedPaymentStatus,
+        paymentTransactionId: existing.paymentTransactionId,
+        paidAt: existing.paidAt,
         createdAt: existing.createdAt,
         updatedAt: now,
       );
@@ -350,12 +451,11 @@ class FirebaseCustomerOrderRepository implements CustomerOrderRepository {
             .doc(orderId)
             .update({
               FirestoreFields.status: OrderStatus.cancelled.value,
+              FirestoreFields.rejectionReason: 'طلب إرجاع: $reason',
               FirestoreFields.updatedAt: Timestamp.fromDate(now),
             })
             .timeout(const Duration(seconds: 4));
-      } catch (_) {
-        // Already updated in local store
-      }
+      } catch (_) {}
     }
   }
 
@@ -390,22 +490,25 @@ class FirebaseCustomerOrderRepository implements CustomerOrderRepository {
     final targetId = customerId ?? currentCustomerId;
     final firestore = _tryGetFirestore();
     if (firestore != null) {
-      try {
-        final snapshot = await firestore
-            .collection(FirestoreCollections.addresses)
-            .where(FirestoreFields.userId, isEqualTo: targetId)
-            .get()
-            .timeout(const Duration(seconds: 3));
-        if (snapshot.docs.isNotEmpty) {
-          return snapshot.docs
-              .map(
-                (doc) => AddressModel.fromMap(doc.data(), documentId: doc.id),
-              )
-              .toList();
+      final collection = firestore.collection(FirestoreCollections.addresses);
+      final snapshots = await Future.wait([
+        collection.where('userId', isEqualTo: targetId).get(),
+        collection.where('customerId', isEqualTo: targetId).get(),
+        collection.where('uid', isEqualTo: targetId).get(),
+      ]);
+      final addressesById = <String, AddressModel>{};
+      for (final snapshot in snapshots) {
+        for (final document in snapshot.docs) {
+          final address = AddressModel.fromMap(
+            document.data(),
+            documentId: document.id,
+          );
+          if (address.userId == targetId) {
+            addressesById[address.id] = address;
+          }
         }
-      } catch (_) {
-        // Fallback to local addresses
       }
+      if (addressesById.isNotEmpty) return addressesById.values.toList();
     }
     return _localAddresses.where((a) => a.userId == targetId).toList();
   }
@@ -435,6 +538,13 @@ class FirebaseCustomerOrderRepository implements CustomerOrderRepository {
       updatedAt: now,
     );
 
+    if (firestore != null) {
+      await firestore
+          .collection(FirestoreCollections.addresses)
+          .doc(saved.id)
+          .set(saved.toMap());
+    }
+
     if (saved.isDefault) {
       for (int i = 0; i < _localAddresses.length; i++) {
         final existing = _localAddresses[i];
@@ -460,18 +570,6 @@ class FirebaseCustomerOrderRepository implements CustomerOrderRepository {
       _localAddresses[idx] = saved;
     } else {
       _localAddresses.insert(0, saved);
-    }
-
-    if (firestore != null) {
-      try {
-        await firestore
-            .collection(FirestoreCollections.addresses)
-            .doc(saved.id)
-            .set(saved.toMap())
-            .timeout(const Duration(seconds: 4));
-      } catch (_) {
-        // Saved locally
-      }
     }
 
     return saved;

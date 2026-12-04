@@ -11,16 +11,20 @@ import 'package:depi_final_project/features/customer/orders/logic/cubits/custome
 import 'package:depi_final_project/features/customer/orders/logic/cubits/customer_orders_state.dart';
 import 'package:depi_final_project/features/customer/orders/presentation/screens/order_tracking_screen.dart';
 import 'package:depi_final_project/features/customer/orders/presentation/widgets/order_history_card.dart';
+import 'package:depi_final_project/features/customer/shared/widgets/customer_bottom_nav_bar.dart';
+import 'package:depi_final_project/l10n/generated/app_localizations.dart';
 
 class CustomerOrdersScreen extends StatelessWidget {
   const CustomerOrdersScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return Scaffold(
       backgroundColor: AppColors.background,
+      bottomNavigationBar: const CustomerBottomNavBar(currentIndex: 2),
       appBar: AppBar(
-        title: const Text('طلباتي وسجل الطلبات'),
+        title: Text(l10n.orderHistoryTitle),
         actions: [
           BlocBuilder<CustomerCartCubit, CustomerCartState>(
             builder: (context, cartState) {
@@ -144,12 +148,13 @@ class CustomerOrdersScreen extends StatelessWidget {
                                 }
                               }
                             },
-                            onReorder: () {
+                            onReorder: () async {
                               final cartCubit =
                                   context.read<CustomerCartCubit>();
-                              final added = context
+                              final added = await context
                                   .read<CustomerOrdersCubit>()
                                   .reorderToCart(order, cartCubit);
+                              if (!context.mounted) return;
                               if (added > 0) {
                                 AppFeedback.showSnackBar(
                                   context,

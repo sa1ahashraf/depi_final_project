@@ -1,0 +1,100 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function ownsPharmacy(pharmacyId) {
+      return isSignedIn() &&
+        (pharmacyId == request.auth.uid ||
+          get(/databases/$(database)/documents/pharmacies/$(pharmacyId))
+            .data.ownerId == request.auth.uid);
+    }
+
+    function ownsAddress(addressData) {
+      return isSignedIn() &&
+        (addressData.get('userId', '') == request.auth.uid ||
+          addressData.get('customerId', '') == request.auth.uid ||
+          addressData.get('uid', '') == request.auth.uid);
+    }
+
+    function paymentFieldsUnchanged() {
+      return request.resource.data.get('paymentMethod', '') ==
+          resource.data.get('paymentMethod', '') &&
+        request.resource.data.get('paymentStatus', '') ==
+          resource.data.get('paymentStatus', '') &&
+        request.resource.data.get('paymentTransactionId', '') ==
+          resource.data.get('paymentTransactionId', '') &&
+        request.resource.data.get('totalPrice', -1) ==
+          resource.data.get('totalPrice', -1);
+    }
+
+    match /users/{userId} {
+      allow read, write: if isOwner(userId);
+    }
+
+    match /carts/{userId} {
+      allow read, write: if isOwner(userId);
+    }
+
+    match /addresses/{addressId} {
+      allow read, delete: if ownsAddress(resource.data);
+      allow create: if isSignedIn() &&
+        request.resource.data.userId == request.auth.uid;
+      allow update: if ownsAddress(resource.data) &&
+        request.resource.data.userId == request.auth.uid;
+    }
+
+    match /paymentSessions/{sessionId} {
+      allow read: if isSignedIn() &&
+        resource.data.customerId == request.auth.uid;
+      allow write: if false;
+    }
+
+    match /orders/{orderId} {
+      allow read: if isSignedIn() &&
+        (resource.data.customerId == request.auth.uid ||
+          ownsPharmacy(resource.data.pharmacyId));
+      allow create: if false;
+      allow update: if isSignedIn() &&
+        paymentFieldsUnchanged() &&
+        request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['status', 'updatedAt', 'rejectionReason']) &&
+        (
+          (resource.data.customerId == request.auth.uid &&
+            resource.data.status == 'pending' &&
+            request.resource.data.status == 'cancelled') ||
+          (ownsPharmacy(resource.data.pharmacyId) &&
+            request.resource.data.status in [
+              'accepted', 'rejected', 'preparing', 'ready', 'completed'
+            ])
+        );
+    }
+
+    match /pharmacies/{pharmacyId} {
+      allow read: if isSignedIn();
+      allow create, update: if isOwner(pharmacyId);
+    }
+
+    match /inventory/{itemId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() &&
+        request.resource.data.pharmacyId == request.auth.uid &&
+        request.resource.data.get('reservedQuantity', 0) == 0;
+      allow update: if isSignedIn() &&
+        request.resource.data.pharmacyId == request.auth.uid &&
+        request.resource.data.get('reservedQuantity', 0) ==
+          resource.data.get('reservedQuantity', 0) &&
+        request.resource.data.quantity >=
+          request.resource.data.get('reservedQuantity', 0);
+      allow delete: if isSignedIn() &&
+        resource.data.pharmacyId == request.auth.uid &&
+        resource.data.get('reservedQuantity', 0) == 0;
+    }
+  }
+}

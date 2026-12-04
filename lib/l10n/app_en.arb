@@ -1,0 +1,173 @@
+{
+  "@@locale": "en",
+  "language": "Language",
+  "arabic": "Arabic",
+  "english": "English",
+  "currency": "EGP",
+  "account": "My account",
+  "guestCustomer": "Guest customer",
+  "unregisteredUser": "Not signed in",
+  "orders": "Orders",
+  "savedAddresses": "Saved addresses",
+  "signIn": "Sign in",
+  "signOut": "Sign out",
+  "pharmacies": "Pharmacies",
+  "cart": "Cart",
+  "myOrders": "My orders",
+  "cartTitle": "Shopping cart and checkout",
+  "paymentMethod": "Payment method",
+  "cashOnDelivery": "Cash on delivery",
+  "cardPaymob": "Bank card (Paymob)",
+  "walletPaymob": "Mobile wallet (Paymob / Vodafone Cash)",
+  "invoiceSummary": "Order summary",
+  "medicineSubtotal": "Selected medicines",
+  "deliveryFee": "Delivery fee",
+  "finalTotal": "Final total",
+  "multiPharmacyNotice": "A separate order will be created for each pharmacy.",
+  "deliveryAddress": "Delivery address",
+  "addAddress": "Add address",
+  "addNewAddress": "Add a delivery address",
+  "home": "Home",
+  "addressLabel": "Address label (e.g. home, work)",
+  "addressDetails": "Address details",
+  "addressHint": "Street, building, floor, apartment",
+  "saveAndUseAddress": "Save and use this address",
+  "noDeliveryAddress": "No delivery address selected. Add an address to continue.",
+  "priceUnavailable": "Price unavailable",
+  "stockUnknown": "Stock availability unknown",
+  "outOfStock": "Out of stock",
+  "availableBoxes": "{count} boxes available",
+  "@availableBoxes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "selectedItemUnavailable": "A selected item has an unverified price or stock. Remove it or refresh the cart before checkout.",
+  "checkoutTotal": "Place order ({amount} EGP)",
+  "@checkoutTotal": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "orderHistoryTitle": "My orders and history",
+  "emptyOrders": "No orders yet",
+  "searchPharmacies": "Search pharmacies",
+  "visitPharmacy": "View pharmacy",
+  "paymentPending": "Payment is being confirmed",
+  "paymentFailed": "Payment failed",
+  "paymentSuccess": "Payment confirmed",
+  "languageArabicNative": "العربية",
+  "languageEnglishNative": "English",
+  "pharmacySearchTitle": "Search all pharmacies",
+  "analgesicsCategory": "Pain and fever",
+  "coldFluCategory": "Cold and flu",
+  "vitaminsCategory": "Vitamins and immunity",
+  "digestiveCategory": "Digestive health",
+  "antibioticsCategory": "Antibiotics",
+  "dermatologyCategory": "Skin care",
+  "heartCategory": "Heart and blood pressure",
+  "liveNow": "Live",
+  "back": "Back",
+  "locationNotSet": "Tap to set your location",
+  "locationSummary": "My location • {radius}",
+  "@locationSummary": {
+    "placeholders": {
+      "radius": {}
+    }
+  },
+  "locationUpdated": "Location updated; pharmacies are sorted by distance",
+  "useMyLocation": "Use my current location",
+  "locationServicesDisabled": "Location services are disabled",
+  "locationPermissionDenied": "Location permission was denied",
+  "locationRequestFailed": "Could not determine your location: {error}",
+  "withinFiveKm": "Within 5 km",
+  "allPharmacies": "All Pharmacies",
+  "searchMedicineHint": "Search medicines (e.g. Panadol or paracetamol)...",
+  "filterResults": "Filter results",
+  "nearest": "Nearest to you",
+  "highestRated": "Highest rated",
+  "fastestDelivery": "Fastest delivery",
+  "lowestPrice": "Lowest price",
+  "availablePharmaciesCount": "Available pharmacies ({count})",
+  "@availablePharmaciesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "medicineSearchResults": "Medicine results: \"{query}\"",
+  "@medicineSearchResults": {
+    "placeholders": {
+      "query": {}
+    }
+  },
+  "pharmacyFiltersTitle": "Filter options",
+  "resetFilters": "Reset",
+  "pharmacyFilters": "Pharmacy filters",
+  "openNowOnly": "Open now",
+  "openNowOnlyHint": "Show pharmacies currently accepting orders",
+  "verifiedPharmaciesOnly": "Verified pharmacies",
+  "verifiedPharmaciesHint": "Show licensed and verified pharmacies",
+  "fastDeliveryOnly": "Fast delivery (under 30 minutes)",
+  "fastDeliveryHint": "Show nearby pharmacies with faster delivery",
+  "digitalPaymentOnly": "Digital payment (InstaPay / Vodafone Cash)",
+  "digitalPaymentHint": "Show pharmacies accepting digital payments",
+  "distanceFilter": "Distance",
+  "medicineFilters": "Medicine and stock filters",
+  "inStockOnly": "In-stock medicines only",
+  "inStockOnlyHint": "Hide medicines not currently available at the pharmacy",
+  "dosageForm": "Dosage form:",
+  "all": "All",
+  "tablets": "Tablets",
+  "capsules": "Capsules",
+  "syrup": "Syrup",
+  "powderBags": "Powder / sachets",
+  "therapeuticCategory": "Therapeutic category:",
+  "applyFilters": "Apply filters",
+  "noPharmaciesForMedicine": "No pharmacies have a matching medicine for \"{query}\"",
+  "@noPharmaciesForMedicine": {
+    "placeholders": {
+      "query": {}
+    }
+  },
+  "noPharmaciesMatchFilters": "No pharmacies match these filters",
+  "adjustSearchHint": "Try another medicine or adjust the search filters",
+  "resetSearchFilters": "Reset search and filters",
+  "distanceUnavailable": "Distance unavailable",
+  "distanceInKm": "{distance} km",
+  "@distanceInKm": {
+    "placeholders": {
+      "distance": {}
+    }
+  },
+  "startingFrom": "Starting from {price}",
+  "@startingFrom": {
+    "placeholders": {
+      "price": {}
+    }
+  },
+  "viewMedicinesAndOrder": "View medicines and order",
+  "availableMedicinesCount": "Available medicines ({count}):",
+  "@availableMedicinesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "medicineCount": "{count} medicines",
+  "userGreeting": "Hello, {name}",
+  "customerAccount": "Customer account",
+  "@medicineCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
+}

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:depi_final_project/l10n/generated/app_localizations.dart';
+
 import '../../data/models/pharmacy_sort_option.dart';
 
 class SortOptionsBar extends StatelessWidget {
@@ -13,6 +15,7 @@ class SortOptionsBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return Container(
       height: 38,
       margin: const EdgeInsets.symmetric(vertical: 4),
@@ -29,7 +32,10 @@ class SortOptionsBar extends StatelessWidget {
                 borderRadius: BorderRadius.circular(20),
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 200),
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
                   decoration: BoxDecoration(
                     color: isSelected ? const Color(0xFF005C53) : Colors.white,
                     borderRadius: BorderRadius.circular(20),
@@ -42,7 +48,8 @@ class SortOptionsBar extends StatelessWidget {
                     boxShadow: isSelected
                         ? [
                             BoxShadow(
-                              color: const Color(0xFF005C53).withValues(alpha: 0.2),
+                              color: const Color(0xFF005C53)
+                                  .withValues(alpha: 0.2),
                               blurRadius: 4,
                               offset: const Offset(0, 2),
                             ),
@@ -55,15 +62,26 @@ class SortOptionsBar extends StatelessWidget {
                       Icon(
                         option.icon,
                         size: 14,
-                        color: isSelected ? Colors.white : const Color(0xFF64748B),
+                        color: isSelected
+                            ? Colors.white
+                            : const Color(0xFF64748B),
                       ),
                       const SizedBox(width: 6),
                       Text(
-                        option.label,
+                        switch (option) {
+                          PharmacySortOption.nearest => l10n.nearest,
+                          PharmacySortOption.highestRating => l10n.highestRated,
+                          PharmacySortOption.fastestDelivery =>
+                            l10n.fastestDelivery,
+                          PharmacySortOption.lowestPrice => l10n.lowestPrice,
+                        },
                         style: TextStyle(
-                          color: isSelected ? Colors.white : const Color(0xFF334155),
-                          fontWeight:
-                              isSelected ? FontWeight.bold : FontWeight.normal,
+                          color: isSelected
+                              ? Colors.white
+                              : const Color(0xFF334155),
+                          fontWeight: isSelected
+                              ? FontWeight.bold
+                              : FontWeight.normal,
                           fontSize: 12,
                         ),
                       ),

@@ -44,7 +44,7 @@ class LiveInventoryHeader extends StatelessWidget {
               // Right: Title
               Flexible(
                 child: Text(
-                  'المخزون الفعلي للصيدلية (متجدد لحظياً)',
+                  'كتالوج الأدوية ومخزون الصيدلية (المؤكد يتجدد لحظياً)',
                   style: AppTextStyles.labelMedium.copyWith(
                     color: const Color(0xFF334155),
                     fontWeight: FontWeight.w700,

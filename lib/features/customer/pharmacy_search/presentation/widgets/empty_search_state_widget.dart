@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:depi_final_project/l10n/generated/app_localizations.dart';
 
 class EmptySearchStateWidget extends StatelessWidget {
   final String query;
@@ -12,6 +13,7 @@ class EmptySearchStateWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 48),
       child: Center(
@@ -34,8 +36,8 @@ class EmptySearchStateWidget extends StatelessWidget {
             const SizedBox(height: 16),
             Text(
               query.isNotEmpty
-                  ? 'لا توجد صيدليات تتوفر بها أدوية مطابقة لـ "$query"'
-                  : 'لا توجد صيدليات مطابقة للفلاتر المحددة',
+                  ? l10n.noPharmaciesForMedicine(query)
+                  : l10n.noPharmaciesMatchFilters,
               textAlign: TextAlign.center,
               style: const TextStyle(
                 fontSize: 15,
@@ -44,19 +46,16 @@ class EmptySearchStateWidget extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 8),
-            const Text(
-              'جرب البحث باسم دواء آخر أو تعديل شروط وخيارات الفلترة',
+            Text(
+              l10n.adjustSearchHint,
               textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 12,
-                color: Color(0xFF64748B),
-              ),
+              style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
             ),
             const SizedBox(height: 20),
             ElevatedButton.icon(
               onPressed: onReset,
               icon: const Icon(Icons.refresh_rounded, size: 16),
-              label: const Text('إعادة تعيين البحث والفلاتر'),
+              label: Text(l10n.resetSearchFilters),
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF005C53),
                 foregroundColor: Colors.white,
