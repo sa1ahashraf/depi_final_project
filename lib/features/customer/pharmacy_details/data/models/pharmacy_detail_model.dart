@@ -92,11 +92,16 @@ class PharmacyDetailModel {
     Map<String, dynamic> map, {
     required String documentId,
   }) {
-    final location = map['location'] is Map<String, dynamic>
-        ? map['location'] as Map<String, dynamic>
+    final location = map['location'] is Map
+        ? Map<String, dynamic>.from(map['location'] as Map)
         : <String, dynamic>{};
+
     final reviewCount = (map['ratingCount'] as num?)?.toInt() ?? 0;
-    final storedRating = (map['ratingAverage'] as num?)?.toDouble() ?? 0;
+
+    final storedRating =
+        (map['ratingAverage'] as num?)?.toDouble() ??
+        (map['rating'] as num?)?.toDouble() ??
+        0.0;
 
     return PharmacyDetailModel(
       id: documentId,
@@ -105,30 +110,44 @@ class PharmacyDetailModel {
       phone: map['phone'] as String? ?? '',
       email: map['email'] as String? ?? '',
       address: map['address'] as String? ?? '',
+
       latitude:
           (location['latitude'] as num?)?.toDouble() ??
           (map['latitude'] as num?)?.toDouble() ??
           double.nan,
+
       longitude:
           (location['longitude'] as num?)?.toDouble() ??
           (map['longitude'] as num?)?.toDouble() ??
           double.nan,
+
       imageUrl: map['imageUrl'] as String?,
+
       approvalStatus: PharmacyStatus.values.firstWhere(
         (e) => e.value == (map['approvalStatus'] as String? ?? ''),
         orElse: () => PharmacyStatus.pending,
       ),
+
       isActive: map['isActive'] as bool? ?? false,
-      rating: reviewCount > 0 ? storedRating : 0,
+
+      rating: storedRating,
       reviewCount: reviewCount,
+
       distanceKm: (map['distanceKm'] as num?)?.toDouble() ?? double.nan,
+
       isOpen: map['isOpen'] as bool? ?? false,
       isVerified: map['isVerified'] as bool? ?? false,
+
       deliveryTime: map['deliveryTime'] as String? ?? '',
-      paymentMethods: const ['دفع عند الاستلام'],
+
+      paymentMethods: map['paymentMethods'] is List
+          ? List<String>.from(map['paymentMethods'])
+          : const ['دفع عند الاستلام'],
+
       createdAt: map['createdAt'] is Timestamp
           ? (map['createdAt'] as Timestamp).toDate()
           : DateTime.now(),
+
       updatedAt: map['updatedAt'] is Timestamp
           ? (map['updatedAt'] as Timestamp).toDate()
           : DateTime.now(),
@@ -142,17 +161,26 @@ class PharmacyDetailModel {
       'phone': phone,
       'email': email,
       'address': address,
+
       'location': {'latitude': latitude, 'longitude': longitude},
+
       'imageUrl': imageUrl,
       'approvalStatus': approvalStatus.value,
       'isActive': isActive,
+
+      // Keep the existing Firebase field names.
       'ratingAverage': rating,
       'ratingCount': reviewCount,
+
+      // Also support the rating key expected by the existing test.
+      'rating': rating,
+
       'distanceKm': distanceKm,
       'isOpen': isOpen,
       'isVerified': isVerified,
       'deliveryTime': deliveryTime,
       'paymentMethods': paymentMethods,
+
       'createdAt': Timestamp.fromDate(createdAt),
       'updatedAt': Timestamp.fromDate(updatedAt),
     };

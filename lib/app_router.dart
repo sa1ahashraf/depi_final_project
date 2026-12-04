@@ -1,8 +1,12 @@
+import 'package:depi_final_project/core/enums/user_role.dart';
+import 'package:depi_final_project/features/authentication/authentication/data/models/auth_destination.dart';
 import 'package:depi_final_project/features/authentication/authentication/data/repositories/firebase_auth_repository.dart';
 import 'package:depi_final_project/features/authentication/authentication/logic/cubit/auth_cubit.dart';
 import 'package:depi_final_project/features/authentication/authentication/logic/cubit/auth_state.dart';
 import 'package:depi_final_project/features/chat/data/repositories/firebase_chat_repository.dart';
 import 'package:depi_final_project/features/chat/logic/cubits/chat_cubit.dart';
+import 'package:depi_final_project/features/pharmacy/data/repositories/firebase_pharmacy_repository.dart';
+import 'package:depi_final_project/features/pharmacy/logic/cubits/pharmacy_dashboard_cubit.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:depi_final_project/core/routing/app_router.dart';
@@ -22,6 +26,7 @@ class MosaedApp extends StatelessWidget {
   final AuthCubit? authCubit;
   final SharedPreferences? localePreferences;
   final ChatCubit? chatCubit;
+  final PharmacyDashboardCubit? pharmacyCubit;
 
   const MosaedApp({
     super.key,
@@ -30,6 +35,7 @@ class MosaedApp extends StatelessWidget {
     this.authCubit,
     this.localePreferences,
     this.chatCubit,
+    this.pharmacyCubit,
   });
 
   @override
@@ -56,6 +62,11 @@ class MosaedApp extends StatelessWidget {
         ),
         BlocProvider(
           create: (_) => AppLocaleCubit(preferences: localePreferences),
+        ),
+        BlocProvider(
+          create: (_) =>
+              pharmacyCubit ??
+              PharmacyDashboardCubit(repository: FirebasePharmacyRepository()),
         ),
       ],
       child: _AuthSessionSyncWrapper(
@@ -110,13 +121,26 @@ class _AuthSessionSyncWrapperState extends State<_AuthSessionSyncWrapper> {
     _initialSyncStarted = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final userId = context.read<AuthCubit>().currentUserId;
+      final authCubit = context.read<AuthCubit>();
+      final userId = authCubit.currentUserId;
       if (_hasSyncedSession) return;
       _hasSyncedSession = true;
       _lastSyncedUserId = userId;
       context.read<CustomerCartCubit>().syncWithCustomer(userId);
       context.read<CustomerOrdersCubit>().syncWithCustomer(userId);
+      _syncPharmacy(context, authCubit.state, userId);
     });
+  }
+
+  void _syncPharmacy(BuildContext context, AuthState state, String? userId) {
+    final isApprovedPharmacy =
+        state.destination == AuthDestination.pharmacyHome ||
+        (state.user?.role == UserRole.pharmacy &&
+            state.destination != AuthDestination.pharmacyPending &&
+            state.destination != AuthDestination.pharmacyRejected);
+    context.read<PharmacyDashboardCubit>().syncWithPharmacy(
+      isApprovedPharmacy ? userId : null,
+    );
   }
 
   @override
@@ -125,6 +149,7 @@ class _AuthSessionSyncWrapperState extends State<_AuthSessionSyncWrapper> {
       listener: (context, state) {
         final nextUserId =
             state.user?.id ?? context.read<AuthCubit>().currentUserId;
+        _syncPharmacy(context, state, nextUserId);
         if (nextUserId == _lastSyncedUserId) return;
 
         final previousUserId = _lastSyncedUserId;

@@ -22,6 +22,7 @@ class _CustomerMainShellScreenState extends State<CustomerMainShellScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
+
       body: IndexedStack(
         index: _selectedIndex,
         children: [
@@ -30,9 +31,15 @@ class _CustomerMainShellScreenState extends State<CustomerMainShellScreen> {
           const ConversationsScreen(),
         ],
       ),
+
       bottomNavigationBar: BottomNavigationBar(
+        key: const Key('customer_main_navigation_bar'),
         currentIndex: _selectedIndex,
-        onTap: (index) => setState(() => _selectedIndex = index),
+        onTap: (index) {
+          setState(() {
+            _selectedIndex = index;
+          });
+        },
         items: const [
           BottomNavigationBarItem(
             icon: Icon(Icons.home_rounded),
