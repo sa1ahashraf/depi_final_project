@@ -7,6 +7,7 @@ import 'package:depi_final_project/features/authentication/authentication/data/m
 import 'package:depi_final_project/features/authentication/authentication/logic/cubit/auth_cubit.dart';
 import 'package:depi_final_project/features/chat/presentation/screens/chat_details_screen.dart';
 import 'package:depi_final_project/features/chat/presentation/screens/conversations_screen.dart';
+import 'package:depi_final_project/features/customer/profile/presentation/screens/customer_profile_screen.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -18,7 +19,6 @@ import 'package:depi_final_project/features/customer/orders/presentation/screens
 import 'package:depi_final_project/features/customer/orders/presentation/screens/order_tracking_screen.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/presentation/screens/pharmacy_details_screen.dart';
 import 'package:depi_final_project/features/customer/pharmacy_search/presentation/screens/pharmacy_search_screen.dart';
-import 'package:depi_final_project/features/customer/profile/presentation/screens/customer_profile_screen.dart';
 
 class AppRouter {
   AppRouter._();
