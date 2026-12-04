@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 import 'package:depi_final_project/core/constants/firestore_collections.dart';
 import 'package:depi_final_project/core/constants/firestore_fields.dart';
 import 'package:depi_final_project/core/enums/order_status.dart';
@@ -74,14 +75,29 @@ class FirestoreChatDataSource {
     final participantField = user.role == UserRole.customer
         ? FirestoreFields.customerId
         : FirestoreFields.pharmacyId;
+    final pharmacyNameLookups = <String, Future<String?>>{};
+
+    Future<String?> pharmacyNameFor(String pharmacyId) {
+      return pharmacyNameLookups.putIfAbsent(
+        pharmacyId,
+        () => _loadPharmacyName(pharmacyId),
+      );
+    }
+
     return _firestore
         .collection(FirestoreCollections.chats)
         .where(participantField, isEqualTo: user.id)
         .snapshots()
-        .map((snapshot) {
-          final chats = snapshot.docs
-              .map((doc) => ChatModel.fromMap(doc.data(), documentId: doc.id))
-              .toList();
+        .asyncMap((snapshot) async {
+          final chats = await Future.wait(
+            snapshot.docs.map((doc) async {
+              final chat = ChatModel.fromMap(doc.data(), documentId: doc.id);
+              if (user.role != UserRole.customer) return chat;
+
+              final pharmacyName = await pharmacyNameFor(chat.pharmacyId);
+              return chat.copyWith(pharmacyName: pharmacyName ?? 'الصيدلية');
+            }),
+          );
           chats.sort((a, b) {
             final aDate = a.lastMessageAt ?? a.createdAt;
             final bDate = b.lastMessageAt ?? b.createdAt;
@@ -91,6 +107,21 @@ class FirestoreChatDataSource {
           });
           return chats;
         });
+  }
+
+  Future<String?> _loadPharmacyName(String pharmacyId) async {
+    if (pharmacyId.trim().isEmpty) return null;
+    try {
+      final snapshot = await _firestore
+          .collection(FirestoreCollections.pharmacies)
+          .doc(pharmacyId)
+          .get();
+      final name = snapshot.data()?[FirestoreFields.name];
+      return name is String && name.trim().isNotEmpty ? name.trim() : null;
+    } on FirebaseException catch (error) {
+      debugPrint('Loading pharmacy name for chat failed: $error');
+      return null;
+    }
   }
 
   Stream<Map<String, ChatOrderSummary>> watchOrderSummaries(UserModel user) {
@@ -218,7 +249,11 @@ class FirestoreChatDataSource {
       throw const ChatException('لم يتم العثور على هذه المحادثة');
     }
     _ensureParticipant(data, user);
-    return ChatModel.fromMap(data, documentId: snapshot.id);
+    final chat = ChatModel.fromMap(data, documentId: snapshot.id);
+    if (user.role != UserRole.customer) return chat;
+
+    final pharmacyName = await _loadPharmacyName(chat.pharmacyId);
+    return chat.copyWith(pharmacyName: pharmacyName ?? 'الصيدلية');
   }
 
   Stream<List<ChatMessageModel>> watchMessages(String chatId) async* {
