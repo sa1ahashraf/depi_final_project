@@ -12,6 +12,7 @@ import 'package:depi_final_project/features/customer/pharmacy_details/data/model
 import 'package:depi_final_project/features/customer/pharmacy_details/data/models/pharmacy_inventory_item_model.dart';
 import 'package:depi_final_project/features/customer/pharmacy_search/data/repositories/pharmacy_search_repository.dart';
 import 'package:depi_final_project/features/customer/presentation/screens/customer_main_shell_screen.dart';
+import 'package:depi_final_project/l10n/generated/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -28,17 +29,22 @@ void main() {
       enableFirestoreSync: false,
       seedDemoData: false,
     );
+
     final ordersCubit = CustomerOrdersCubit(repository: orderRepository)
       ..loadInitialData();
+
     final cartCubit = CustomerCartCubit();
+
     final chatCubit = ChatCubit(repository: _FakeChatRepository());
 
     addTearDown(() async {
       tester.view.resetPhysicalSize();
       tester.view.resetDevicePixelRatio();
+
       await chatCubit.close();
       await cartCubit.close();
       await ordersCubit.close();
+
       orderRepository.dispose();
     });
 
@@ -50,35 +56,61 @@ void main() {
           BlocProvider.value(value: chatCubit),
         ],
         child: MaterialApp(
+          locale: const Locale('ar'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: CustomerMainShellScreen(
             pharmacySearchRepository: _FakePharmacySearchRepository(),
           ),
         ),
       ),
     );
+
     await tester.pumpAndSettle();
 
-    final navigationBar = tester.widget<BottomNavigationBar>(
-      find.byType(BottomNavigationBar),
+    // 1. Verify the main navigation bar.
+    final navigationBarFinder = find.byKey(
+      const Key('customer_main_navigation_bar'),
     );
+
+    expect(navigationBarFinder, findsOneWidget);
+
+    final navigationBar = tester.widget<BottomNavigationBar>(
+      navigationBarFinder,
+    );
+
     expect(navigationBar.currentIndex, 0);
     expect(navigationBar.items, hasLength(3));
+
+    // 2. Verify home screen.
     expect(find.textContaining('الصيدليات المتاحة'), findsOneWidget);
 
+    // 3. Find the search field.
     final searchField = find.byType(TextField).first;
+
+    expect(searchField, findsOneWidget);
+
+    // 4. Enter search text.
     await tester.enterText(searchField, 'Panadol');
     await tester.pump();
 
+    // 5. Navigate to orders.
     await tester.tap(find.text('طلباتي').last);
     await tester.pumpAndSettle();
+
     expect(find.text('طلباتي وسجل الطلبات'), findsOneWidget);
 
+    // 6. Navigate to conversations.
     await tester.tap(find.text('المحادثات').last);
     await tester.pumpAndSettle();
+
     expect(find.text('المحادثات الطبية'), findsOneWidget);
 
+    // 7. Return to home.
     await tester.tap(find.text('الرئيسية').last);
     await tester.pumpAndSettle();
+
+    // 8. Verify that search text is preserved.
     expect(tester.widget<TextField>(searchField).controller!.text, 'Panadol');
   });
 }

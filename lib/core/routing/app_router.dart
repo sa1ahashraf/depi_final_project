@@ -19,6 +19,10 @@ import 'package:depi_final_project/features/customer/orders/presentation/screens
 import 'package:depi_final_project/features/customer/orders/presentation/screens/order_tracking_screen.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/presentation/screens/pharmacy_details_screen.dart';
 import 'package:depi_final_project/features/customer/pharmacy_search/presentation/screens/pharmacy_search_screen.dart';
+import 'package:depi_final_project/features/pharmacy/logic/cubits/pharmacy_dashboard_state.dart';
+import 'package:depi_final_project/features/pharmacy/presentation/screens/pharmacy_order_details_screen.dart';
+import 'package:depi_final_project/features/pharmacy/presentation/screens/pharmacy_order_history_screen.dart';
+import 'package:depi_final_project/features/pharmacy/presentation/screens/pharmacy_shell_screen.dart';
 
 class AppRouter {
   AppRouter._();
@@ -140,11 +144,44 @@ class AppRouter {
         name: 'customer-profile',
         builder: (context, state) => const CustomerProfileScreen(),
       ),
-      _route(AppRoutes.pharmacyHome, 'pharmacy-home', 'لوحة الصيدلية'),
-      _route(AppRoutes.inventory, 'inventory', 'المخزون'),
-      _route(AppRoutes.inventoryItem, 'inventory-item', 'عنصر المخزون'),
-      _route(AppRoutes.pharmacyOrders, 'pharmacy-orders', 'طلبات الصيدلية'),
-      _route(AppRoutes.pharmacyProfile, 'pharmacy-profile', 'بيانات الصيدلية'),
+      GoRoute(
+        path: AppRoutes.pharmacyHome,
+        name: 'pharmacy-home',
+        builder: (context, state) => const PharmacyShellScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.inventory,
+        name: 'inventory',
+        builder: (context, state) => const PharmacyShellScreen(
+          initialWorkspaceTab: PharmacyWorkspaceTab.inventory,
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.inventoryItem,
+        name: 'inventory-item',
+        builder: (context, state) => const PharmacyShellScreen(
+          initialWorkspaceTab: PharmacyWorkspaceTab.inventory,
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.pharmacyOrders,
+        name: 'pharmacy-orders',
+        builder: (context, state) => const PharmacyOrderHistoryScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.pharmacyOrderDetails,
+        name: 'pharmacy-order-details',
+        builder: (context, state) {
+          final orderId = state.pathParameters['orderId'] ?? '';
+          return PharmacyOrderDetailsScreen(orderId: orderId);
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.pharmacyProfile,
+        name: 'pharmacy-profile',
+        builder: (context, state) =>
+            const PharmacyShellScreen(initialNavIndex: 2),
+      ),
     ],
     errorBuilder: (context, state) => _RoutePlaceholder(
       title: 'الصفحة غير موجودة',
@@ -234,6 +271,7 @@ abstract final class AppRoutes {
   static const inventory = '/pharmacy/inventory';
   static const inventoryItem = '/pharmacy/inventory/item/:itemId';
   static const pharmacyOrders = '/pharmacy/orders';
+  static const pharmacyOrderDetails = '/pharmacy/orders/:orderId';
   static const pharmacyProfile = '/pharmacy/profile';
 }
 

@@ -36,6 +36,7 @@ class PharmacySearchScreen extends StatelessWidget {
   final MedicineApiService? medicineApiService;
   final String? initialQuery;
   final ValueChanged<PharmacySearchResultModel>? onPharmacySelected;
+  final bool showBottomNavBar;
 
   const PharmacySearchScreen({
     super.key,
@@ -44,6 +45,7 @@ class PharmacySearchScreen extends StatelessWidget {
     this.medicineApiService,
     this.initialQuery,
     this.onPharmacySelected,
+    this.showBottomNavBar = true,
   });
 
   @override
@@ -64,6 +66,7 @@ class PharmacySearchScreen extends StatelessWidget {
         pharmacyDetailsRepository: pharmacyDetailsRepository,
         medicineApiService: medicineApiService,
         onPharmacySelected: onPharmacySelected,
+        showBottomNavBar: showBottomNavBar,
       ),
     );
   }
@@ -74,7 +77,10 @@ class _PharmacySearchView extends StatefulWidget {
   final MedicineApiService? medicineApiService;
   final ValueChanged<PharmacySearchResultModel>? onPharmacySelected;
 
+  final bool showBottomNavBar;
+
   const _PharmacySearchView({
+    required this.showBottomNavBar,
     this.pharmacyDetailsRepository,
     this.medicineApiService,
     this.onPharmacySelected,
@@ -119,7 +125,9 @@ class _PharmacySearchViewState extends State<_PharmacySearchView> {
 
     return Scaffold(
       backgroundColor: const Color(0xFFFAFCFC),
-      bottomNavigationBar: const CustomerBottomNavBar(currentIndex: 1),
+      bottomNavigationBar: widget.showBottomNavBar
+          ? const CustomerBottomNavBar(currentIndex: 1)
+          : null,
       body: SafeArea(
         child: BlocConsumer<PharmacySearchCubit, PharmacySearchState>(
           listener: (context, state) {
