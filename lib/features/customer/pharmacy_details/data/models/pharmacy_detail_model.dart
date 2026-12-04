@@ -49,6 +49,14 @@ class PharmacyDetailModel {
     required this.updatedAt,
   });
 
+  bool get hasValidCoordinates =>
+      latitude.isFinite &&
+      longitude.isFinite &&
+      latitude >= -90 &&
+      latitude <= 90 &&
+      longitude >= -180 &&
+      longitude <= 180;
+
   factory PharmacyDetailModel.fromPharmacyModel(
     PharmacyModel model, {
     double rating = 4.8,
@@ -87,10 +95,9 @@ class PharmacyDetailModel {
     Map<String, dynamic> map, {
     required String documentId,
   }) {
-    final location =
-        map['location'] is Map<String, dynamic>
-            ? map['location'] as Map<String, dynamic>
-            : <String, dynamic>{};
+    final location = map['location'] is Map<String, dynamic>
+        ? map['location'] as Map<String, dynamic>
+        : <String, dynamic>{};
 
     return PharmacyDetailModel(
       id: documentId,
@@ -104,11 +111,11 @@ class PharmacyDetailModel {
       latitude:
           (location['latitude'] as num?)?.toDouble() ??
           (map['latitude'] as num?)?.toDouble() ??
-          30.0444,
+          double.nan,
       longitude:
           (location['longitude'] as num?)?.toDouble() ??
           (map['longitude'] as num?)?.toDouble() ??
-          31.2357,
+          double.nan,
       imageUrl: map['imageUrl'] as String?,
       approvalStatus: PharmacyStatus.values.firstWhere(
         (e) => e.value == (map['approvalStatus'] as String? ?? 'approved'),
@@ -125,14 +132,12 @@ class PharmacyDetailModel {
               ?.map((e) => e.toString())
               .toList() ??
           const ['إكسترا باي InstaPay', 'فودافون كاش', 'دفع عند الاستلام'],
-      createdAt:
-          map['createdAt'] is Timestamp
-              ? (map['createdAt'] as Timestamp).toDate()
-              : DateTime.now(),
-      updatedAt:
-          map['updatedAt'] is Timestamp
-              ? (map['updatedAt'] as Timestamp).toDate()
-              : DateTime.now(),
+      createdAt: map['createdAt'] is Timestamp
+          ? (map['createdAt'] as Timestamp).toDate()
+          : DateTime.now(),
+      updatedAt: map['updatedAt'] is Timestamp
+          ? (map['updatedAt'] as Timestamp).toDate()
+          : DateTime.now(),
     );
   }
 

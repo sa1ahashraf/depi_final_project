@@ -1,46 +1,61 @@
 import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/data/models/cart_item_model.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/data/models/pharmacy_detail_model.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/data/models/pharmacy_inventory_item_model.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/data/repositories/firebase_pharmacy_details_repository.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/data/repositories/pharmacy_details_repository.dart';
+import 'package:depi_final_project/features/customer/shared/services/medicine_api_service.dart';
+
 import 'pharmacy_details_state.dart';
 
 class PharmacyDetailsCubit extends Cubit<PharmacyDetailsState> {
   final PharmacyDetailsRepository repository;
+  final MedicineApiService medicineApiService;
   StreamSubscription<PharmacyDetailModel>? _pharmacySubscription;
   StreamSubscription<List<PharmacyInventoryItemModel>>? _inventorySubscription;
+  Timer? _inventoryRefreshTimer;
+  List<PharmacyInventoryItemModel>? _pendingInventories;
+  List<PharmacyInventoryItemModel>? _lastReceivedInventories;
+  List<PharmacyInventoryItemModel>? _catalogItems;
+  String? _catalogPharmacyId;
+  bool _inventoryRefreshRunning = false;
+  int _priceRefreshGeneration = 0;
 
   PharmacyDetailsCubit({
     required this.repository,
+    MedicineApiService? medicineApiService,
     String pharmacyId = 'pharmacy_al_nour',
     PharmacyDetailModel? initialPharmacy,
     String initialSearchQuery = '',
-  }) : super(
-        PharmacyDetailsState(
-          status: PharmacyDetailsStatus.loaded,
-          pharmacy: initialPharmacy ??
-              FirebasePharmacyDetailsRepository.getPharmacyById(pharmacyId),
-          allItems:
-              FirebasePharmacyDetailsRepository.getInventoryForPharmacy(pharmacyId),
-          filteredItems: _filterItems(
-            FirebasePharmacyDetailsRepository.getInventoryForPharmacy(pharmacyId),
-            'جميع الأدوية',
-            initialSearchQuery,
-          ),
-          searchQuery: initialSearchQuery,
-          categories: const [
-            'جميع الأدوية (120)',
-            'مسكنات وحرارة',
-            'البرد والإنفلونزا',
-            'فيتامينات ومناعة',
-            'أدوية الجهاز الهضمي',
-          ],
-        ),
-      );
+  }) : medicineApiService = medicineApiService ?? MedicineApiService(),
+       super(
+         PharmacyDetailsState(
+           status: PharmacyDetailsStatus.loaded,
+           pharmacy:
+               initialPharmacy ??
+               FirebasePharmacyDetailsRepository.getPharmacyById(pharmacyId),
+           allItems: const [],
+           filteredItems: const [],
+           searchQuery: initialSearchQuery,
+           categories: const [
+             'جميع الأدوية',
+             'مسكنات وحرارة',
+             'البرد والإنفلونزا',
+             'فيتامينات ومناعة',
+             'أدوية الجهاز الهضمي',
+           ],
+         ),
+       );
 
   void loadPharmacyDetails(String pharmacyId) {
+    _inventoryRefreshTimer?.cancel();
+    _pendingInventories = null;
+    _lastReceivedInventories = null;
+    _catalogItems = null;
+    _catalogPharmacyId = pharmacyId;
+    _priceRefreshGeneration++;
     emit(state.copyWith(status: PharmacyDetailsStatus.loading));
 
     _pharmacySubscription?.cancel();
@@ -50,12 +65,7 @@ class PharmacyDetailsCubit extends Cubit<PharmacyDetailsState> {
         .getPharmacyDetailsStream(pharmacyId)
         .listen(
           (pharmacy) {
-            emit(
-              state.copyWith(
-                pharmacy: pharmacy,
-                status: PharmacyDetailsStatus.loaded,
-              ),
-            );
+            emit(state.copyWith(pharmacy: pharmacy));
           },
           onError: (dynamic error) {
             emit(
@@ -71,20 +81,7 @@ class PharmacyDetailsCubit extends Cubit<PharmacyDetailsState> {
         .getPharmacyInventoryStream(pharmacyId)
         .listen(
           (items) {
-            final categories = _extractCategories(items);
-            final filtered = _filterItems(
-              items,
-              state.selectedCategory,
-              state.searchQuery,
-            );
-            emit(
-              state.copyWith(
-                allItems: items,
-                filteredItems: filtered,
-                categories: categories,
-                status: PharmacyDetailsStatus.loaded,
-              ),
-            );
+            _queueInventoryRefresh(items);
           },
           onError: (dynamic error) {
             emit(
@@ -97,6 +94,124 @@ class PharmacyDetailsCubit extends Cubit<PharmacyDetailsState> {
         );
   }
 
+  void _queueInventoryRefresh(List<PharmacyInventoryItemModel> items) {
+    if (_sameInventorySnapshot(_lastReceivedInventories, items)) return;
+    final isInitialSnapshot = _lastReceivedInventories == null;
+    _lastReceivedInventories = List.unmodifiable(items);
+    _pendingInventories = items;
+    _inventoryRefreshTimer?.cancel();
+    if (isInitialSnapshot) {
+      unawaited(_drainInventoryRefreshes());
+      return;
+    }
+    _inventoryRefreshTimer = Timer(const Duration(milliseconds: 120), () {
+      unawaited(_drainInventoryRefreshes());
+    });
+  }
+
+  Future<void> _drainInventoryRefreshes() async {
+    if (_inventoryRefreshRunning || isClosed) return;
+    _inventoryRefreshRunning = true;
+    try {
+      while (_pendingInventories != null && !isClosed) {
+        final items = _pendingInventories!;
+        _pendingInventories = null;
+        final pharmacyId = state.pharmacy?.id;
+        if (pharmacyId != null) {
+          await _applyOfficialPrices(items, pharmacyId);
+        }
+      }
+    } finally {
+      _inventoryRefreshRunning = false;
+      if (_pendingInventories != null && !isClosed) {
+        unawaited(_drainInventoryRefreshes());
+      }
+    }
+  }
+
+  Future<void> _applyOfficialPrices(
+    List<PharmacyInventoryItemModel> items,
+    String pharmacyId,
+  ) async {
+    final generation = ++_priceRefreshGeneration;
+    try {
+      final List<PharmacyInventoryItemModel> pricedItems;
+      if (_catalogItems == null || _catalogPharmacyId != pharmacyId) {
+        final catalog = await medicineApiService.loadUnifiedCatalog(
+          pharmacyId: pharmacyId,
+          firestoreInventory: items,
+        );
+        if (isClosed || generation != _priceRefreshGeneration) return;
+        _catalogItems = catalog
+            .where((item) => !item.stockVerified)
+            .toList(growable: false);
+        _catalogPharmacyId = pharmacyId;
+        pricedItems = catalog;
+      } else {
+        final inventory = await medicineApiService.applyOfficialPrices(items);
+        if (isClosed || generation != _priceRefreshGeneration) return;
+        pricedItems = medicineApiService.mergeInventoryAndCatalog(
+          inventory: inventory,
+          catalog: _catalogItems!,
+        );
+      }
+      if (isClosed || generation != _priceRefreshGeneration) return;
+      emit(
+        state.copyWith(
+          allItems: pricedItems,
+          filteredItems: _filterItems(
+            pricedItems,
+            state.selectedCategory,
+            state.searchQuery,
+          ),
+          categories: _extractCategories(pricedItems),
+          status: PharmacyDetailsStatus.loaded,
+          clearErrorMessage: true,
+        ),
+      );
+    } on Exception catch (error) {
+      if (isClosed || generation != _priceRefreshGeneration) return;
+      emit(
+        state.copyWith(
+          status: PharmacyDetailsStatus.error,
+          errorMessage: 'تعذر تحديث أسعار الأدوية: $error',
+        ),
+      );
+    }
+  }
+
+  static bool _sameInventorySnapshot(
+    List<PharmacyInventoryItemModel>? previous,
+    List<PharmacyInventoryItemModel> current,
+  ) {
+    if (previous == null || previous.length != current.length) return false;
+    final previousById = {for (final item in previous) item.id: item};
+    if (previousById.length != current.length) return false;
+    for (final item in current) {
+      final old = previousById[item.id];
+      if (old == null ||
+          old.pharmacyId != item.pharmacyId ||
+          old.medicineId != item.medicineId ||
+          old.name != item.name ||
+          old.genericName != item.genericName ||
+          old.description != item.description ||
+          old.category != item.category ||
+          old.price != item.price ||
+          old.priceVerified != item.priceVerified ||
+          old.quantity != item.quantity ||
+          old.reservedQuantity != item.reservedQuantity ||
+          old.stockVerified != item.stockVerified ||
+          old.unitDescription != item.unitDescription ||
+          old.form != item.form ||
+          old.iconType != item.iconType ||
+          old.isAvailable != item.isAvailable ||
+          old.publicVisible != item.publicVisible) {
+        return false;
+      }
+    }
+    return true;
+  }
+
   void selectCategory(String category) {
     // Clean string comparison (strip counts like "(120)")
     final cleanCategory = _cleanCategoryName(category);
@@ -106,10 +221,7 @@ class PharmacyDetailsCubit extends Cubit<PharmacyDetailsState> {
       state.searchQuery,
     );
     emit(
-      state.copyWith(
-        selectedCategory: cleanCategory,
-        filteredItems: filtered,
-      ),
+      state.copyWith(selectedCategory: cleanCategory, filteredItems: filtered),
     );
   }
 
@@ -119,12 +231,7 @@ class PharmacyDetailsCubit extends Cubit<PharmacyDetailsState> {
       state.selectedCategory,
       query,
     );
-    emit(
-      state.copyWith(
-        searchQuery: query,
-        filteredItems: filtered,
-      ),
-    );
+    emit(state.copyWith(searchQuery: query, filteredItems: filtered));
   }
 
   void clearSearch() {
@@ -132,12 +239,13 @@ class PharmacyDetailsCubit extends Cubit<PharmacyDetailsState> {
   }
 
   bool addToCart(PharmacyInventoryItemModel item) {
-    if (!item.isAvailable || item.quantity <= 0) {
+    if (!item.canPurchase) {
       return false; // Out of stock cannot be added
     }
 
     final updatedCart = Map<String, CartItemModel>.from(state.cart);
     final currentQuantity = updatedCart[item.id]?.quantity ?? 0;
+    if (currentQuantity >= item.availableQuantity) return false;
     final pharmacy = state.pharmacy;
     final phId = item.pharmacyId.isNotEmpty
         ? item.pharmacyId
@@ -166,9 +274,7 @@ class PharmacyDetailsCubit extends Cubit<PharmacyDetailsState> {
     if (existing.quantity <= 1) {
       updatedCart.remove(item.id);
     } else {
-      updatedCart[item.id] = existing.copyWith(
-        quantity: existing.quantity - 1,
-      );
+      updatedCart[item.id] = existing.copyWith(quantity: existing.quantity - 1);
     }
 
     _emitCartUpdated(updatedCart);
@@ -184,10 +290,9 @@ class PharmacyDetailsCubit extends Cubit<PharmacyDetailsState> {
     // Cart total = 76 EGP
     // Cart badge = 2
     // Which matches Panadol Extra (45 EGP) + Congestal Tablets (31 EGP) = 76 EGP!
-    final items =
-        state.allItems.isNotEmpty
-            ? state.allItems
-            : FirebasePharmacyDetailsRepository.defaultInventory;
+    final items = state.allItems.isNotEmpty
+        ? state.allItems
+        : FirebasePharmacyDetailsRepository.defaultInventory;
     final panadol = items.firstWhere(
       (e) => e.name.contains('Panadol'),
       orElse: () => items.first,
@@ -232,11 +337,7 @@ class PharmacyDetailsCubit extends Cubit<PharmacyDetailsState> {
     }
 
     emit(
-      state.copyWith(
-        cart: updatedCart,
-        cartTotal: total,
-        cartItemCount: count,
-      ),
+      state.copyWith(cart: updatedCart, cartTotal: total, cartItemCount: count),
     );
   }
 
@@ -271,9 +372,11 @@ class PharmacyDetailsCubit extends Cubit<PharmacyDetailsState> {
     String category,
     String query,
   ) {
-    var result = items;
+    var result = items.where((item) => item.publicVisible).toList();
     if (category != 'جميع الأدوية' && !category.startsWith('جميع الأدوية')) {
-      result = result.where((item) => item.category.trim() == category).toList();
+      result = result
+          .where((item) => item.category.trim() == category)
+          .toList();
     }
     final cleanQuery = query.trim().toLowerCase();
     if (cleanQuery.isNotEmpty) {
@@ -291,6 +394,7 @@ class PharmacyDetailsCubit extends Cubit<PharmacyDetailsState> {
 
   @override
   Future<void> close() {
+    _inventoryRefreshTimer?.cancel();
     _pharmacySubscription?.cancel();
     _inventorySubscription?.cancel();
     return super.close();

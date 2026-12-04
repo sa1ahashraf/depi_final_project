@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:depi_final_project/core/theme/app_colors.dart';
 import 'package:depi_final_project/core/theme/app_styles.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/data/models/pharmacy_inventory_item_model.dart';
+import 'package:depi_final_project/l10n/generated/app_localizations.dart';
 
 class MedicineCardWidget extends StatelessWidget {
   final PharmacyInventoryItemModel item;
@@ -15,7 +16,9 @@ class MedicineCardWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isOutOfStock = !item.isAvailable || item.quantity <= 0;
+    final l10n = AppLocalizations.of(context)!;
+    final isOutOfStock =
+        !item.stockVerified || item.availableQuantity <= 0 || !item.isAvailable;
 
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 6.0),
@@ -44,7 +47,7 @@ class MedicineCardWidget extends StatelessWidget {
             color: isOutOfStock ? const Color(0xFFF1F5F9) : AppColors.primary,
             shape: const CircleBorder(),
             child: InkWell(
-              onTap: isOutOfStock ? null : onAddToCart,
+              onTap: isOutOfStock || !item.priceVerified ? null : onAddToCart,
               customBorder: const CircleBorder(),
               child: SizedBox(
                 width: 44,
@@ -112,7 +115,11 @@ class MedicineCardWidget extends StatelessWidget {
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: Text(
-                          isOutOfStock ? 'غير متوفر' : _formatStock(item.quantity),
+                          !item.stockVerified
+                              ? l10n.stockUnknown
+                              : isOutOfStock
+                              ? l10n.outOfStock
+                              : l10n.availableBoxes(item.availableQuantity),
                           style: AppTextStyles.labelSmall.copyWith(
                             color: isOutOfStock
                                 ? const Color(0xFFDC2626)
@@ -127,7 +134,9 @@ class MedicineCardWidget extends StatelessWidget {
 
                       // Price with ج.م
                       Text(
-                        '${item.price.toStringAsFixed(0)} ج.م',
+                        item.priceVerified
+                            ? '${item.price.toStringAsFixed(2)} ${l10n.currency}'
+                            : l10n.priceUnavailable,
                         style: AppTextStyles.headlineSmall.copyWith(
                           color: isOutOfStock
                               ? const Color(0xFF94A3B8)
@@ -177,13 +186,6 @@ class MedicineCardWidget extends StatelessWidget {
         ],
       ),
     );
-  }
-
-  String _formatStock(int quantity) {
-    if (quantity >= 3 && quantity <= 10) {
-      return 'متوفر $quantity علب';
-    }
-    return 'متوفر $quantity علبة';
   }
 
   Widget _buildUnitIcon(MedicineIconType type) {

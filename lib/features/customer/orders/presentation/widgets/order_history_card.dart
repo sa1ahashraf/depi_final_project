@@ -3,6 +3,7 @@ import 'package:depi_final_project/core/enums/order_status.dart';
 import 'package:depi_final_project/core/models/order_model.dart';
 import 'package:depi_final_project/core/theme/app_colors.dart';
 import 'package:depi_final_project/core/theme/app_styles.dart';
+import 'package:depi_final_project/core/utils/localized_currency.dart';
 import 'package:depi_final_project/features/customer/orders/data/models/order_display_helpers.dart';
 import 'order_status_badge.dart';
 
@@ -121,7 +122,7 @@ class OrderHistoryCard extends StatelessWidget {
                         ),
                         const SizedBox(width: 8),
                         Text(
-                          '${item.subtotal.toStringAsFixed(0)} ج.م',
+                          context.formatEgp(item.subtotal),
                           style: AppTextStyles.labelMedium.copyWith(
                             color: const Color(0xFF475569),
                           ),
@@ -191,11 +192,28 @@ class OrderHistoryCard extends StatelessWidget {
                             ),
                           ),
                           Text(
-                            '${payable.toStringAsFixed(0)} ج.م',
+                            context.formatEgp(payable),
                             style: AppTextStyles.headlineSmall.copyWith(
                               color: AppColors.primary,
                               fontWeight: FontWeight.w800,
                               fontSize: 16,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            order.isRefunded
+                                ? 'تم الاسترداد • ${order.paymentMethodLabel}'
+                                : order.isPaid
+                                ? 'تم الدفع • ${order.paymentMethodLabel}'
+                                : order.paymentMethodLabel,
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w600,
+                              color: order.isRefunded
+                                  ? const Color(0xFFB45309)
+                                  : order.isPaid
+                                  ? const Color(0xFF047857)
+                                  : const Color(0xFF64748B),
                             ),
                           ),
                         ],

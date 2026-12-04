@@ -1,9 +1,11 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 import 'package:depi_final_project/core/constants/firestore_collections.dart';
 import 'package:depi_final_project/core/constants/firestore_fields.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/data/models/pharmacy_detail_model.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/data/models/pharmacy_inventory_item_model.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/data/repositories/sample_medicines_data.dart';
+
 import 'pharmacy_search_repository.dart';
 
 class FirebasePharmacySearchRepository implements PharmacySearchRepository {
@@ -22,10 +24,7 @@ class FirebasePharmacySearchRepository implements PharmacySearchRepository {
       isOpen: true,
       isVerified: true,
       deliveryTime: '15-20 دقيقة',
-      paymentMethods: const [
-        'إكسترا باي InstaPay',
-        'دفع عند الاستلام',
-      ],
+      paymentMethods: const ['إكسترا باي InstaPay', 'دفع عند الاستلام'],
       createdAt: DateTime.now(),
       updatedAt: DateTime.now(),
     ),
@@ -72,10 +71,7 @@ class FirebasePharmacySearchRepository implements PharmacySearchRepository {
       isOpen: true,
       isVerified: true,
       deliveryTime: '30-40 دقيقة',
-      paymentMethods: const [
-        'فودافون كاش',
-        'دفع عند الاستلام',
-      ],
+      paymentMethods: const ['فودافون كاش', 'دفع عند الاستلام'],
       createdAt: DateTime.now(),
       updatedAt: DateTime.now(),
     ),
@@ -105,130 +101,134 @@ class FirebasePharmacySearchRepository implements PharmacySearchRepository {
       isOpen: false, // Closed for testing open-only filter
       isVerified: false, // Unverified for testing verified-only filter
       deliveryTime: '35-45 دقيقة',
-      paymentMethods: const [
-        'دفع عند الاستلام',
-      ],
+      paymentMethods: const ['دفع عند الاستلام'],
       createdAt: DateTime.now(),
       updatedAt: DateTime.now(),
     ),
   ];
 
-  static Map<String, List<PharmacyInventoryItemModel>> generateMultiPharmacyInventory() {
-    final baseMedicines = generate120Medicines();
-    final result = <String, List<PharmacyInventoryItemModel>>{};
-
-    for (final pharmacy in defaultPharmacies) {
-      final pharmacyItems = <PharmacyInventoryItemModel>[];
-      for (int i = 0; i < baseMedicines.length; i++) {
-        final original = baseMedicines[i];
-        
-        // Vary price and quantity slightly between pharmacies to make comparisons realistic
-        double price = original.price;
-        if (pharmacy.id == 'pharmacy_al_amal') {
-          // Slightly discounted prices at Al-Amal
-          price = (original.price * 0.95).roundToDouble();
-          if (price < 1.0) price = original.price;
-        } else if (pharmacy.id == 'pharmacy_misr') {
-          price = original.price + 1.0;
-        }
-
-        // Vary stock
-        int quantity = original.quantity;
-        if (pharmacy.id == 'pharmacy_19011' && i % 4 == 0) {
-          quantity = 0; // Out of stock for testing
-        }
-
-        pharmacyItems.add(
-          original.copyWith(
-            id: '${pharmacy.id}_${original.id}',
+  static Map<String, List<PharmacyInventoryItemModel>>
+  generateMultiPharmacyInventory() {
+    final medicines = generate120Medicines();
+    return {
+      for (final pharmacy in defaultPharmacies)
+        pharmacy.id: medicines.map((medicine) {
+          final quantity =
+              pharmacy.id == 'pharmacy_19011' &&
+                  medicine.name == 'Panadol Extra'
+              ? 0
+              : medicine.quantity;
+          return medicine.copyWith(
+            id: '${pharmacy.id}_${medicine.id}',
             pharmacyId: pharmacy.id,
-            price: price,
             quantity: quantity,
             isAvailable: quantity > 0,
-          ),
-        );
-      }
-      result[pharmacy.id] = pharmacyItems;
-    }
-    return result;
+          );
+        }).toList(),
+    };
   }
 
   @override
   Stream<List<PharmacyDetailModel>> getPharmaciesStream() async* {
-    yield defaultPharmacies;
-
-    try {
-      final snapshots = _firestore
-          .collection(FirestoreCollections.pharmacies)
-          .where(FirestoreFields.isActive, isEqualTo: true)
-          .snapshots();
-
-      await for (final snapshot in snapshots) {
-        if (snapshot.docs.isNotEmpty) {
-          final loaded = snapshot.docs.map((doc) {
-            return PharmacyDetailModel.fromMap(
-              doc.data(),
-              documentId: doc.id,
+    final pharmaciesById = <String, PharmacyDetailModel>{};
+    var hasEmittedInitialSnapshot = false;
+    await for (final snapshot
+        in _firestore
+            .collection(FirestoreCollections.pharmacies)
+            .where(FirestoreFields.isActive, isEqualTo: true)
+            .snapshots()) {
+      final changes = snapshot.docChanges;
+      if (hasEmittedInitialSnapshot && changes.isEmpty) continue;
+      for (var index = 0; index < changes.length; index++) {
+        final change = changes[index];
+        if (change.type == DocumentChangeType.removed) {
+          pharmaciesById.remove(change.doc.id);
+        } else {
+          final data = change.doc.data();
+          if (data == null) {
+            pharmaciesById.remove(change.doc.id);
+          } else {
+            pharmaciesById[change.doc.id] = PharmacyDetailModel.fromMap(
+              data,
+              documentId: change.doc.id,
             );
-          }).toList();
-          yield loaded;
+          }
         }
+        await _yieldToWeb(index);
       }
-    } catch (_) {
-      // Fallback kept
+      hasEmittedInitialSnapshot = true;
+      yield List.unmodifiable(pharmaciesById.values);
     }
   }
 
   @override
   Stream<List<PharmacyInventoryItemModel>> getAllInventoriesStream() async* {
-    final multiInventory = generateMultiPharmacyInventory();
-    final allItems = multiInventory.values.expand((list) => list).toList();
-    yield allItems;
-
-    try {
-      final snapshots = _firestore
-          .collection(FirestoreCollections.inventory)
-          .where(FirestoreFields.isAvailable, isEqualTo: true)
-          .snapshots();
-
-      await for (final snapshot in snapshots) {
-        if (snapshot.docs.isNotEmpty) {
-          final loaded = snapshot.docs.map((doc) {
-            return PharmacyInventoryItemModel.fromMap(
-              doc.data(),
-              documentId: doc.id,
+    final inventoryById = <String, PharmacyInventoryItemModel>{};
+    var hasEmittedInitialSnapshot = false;
+    await for (final snapshot
+        in _firestore
+            .collection(FirestoreCollections.inventory)
+            .where(FirestoreFields.publicVisible, isEqualTo: true)
+            .snapshots()) {
+      final changes = snapshot.docChanges;
+      if (hasEmittedInitialSnapshot && changes.isEmpty) continue;
+      for (var index = 0; index < changes.length; index++) {
+        final change = changes[index];
+        if (change.type == DocumentChangeType.removed) {
+          inventoryById.remove(change.doc.id);
+        } else {
+          final data = change.doc.data();
+          if (data == null) {
+            inventoryById.remove(change.doc.id);
+          } else {
+            inventoryById[change.doc.id] = PharmacyInventoryItemModel.fromMap(
+              data,
+              documentId: change.doc.id,
             );
-          }).toList();
-          yield loaded;
+          }
         }
+        await _yieldToWeb(index);
       }
-    } catch (_) {
-      // Fallback kept
+      hasEmittedInitialSnapshot = true;
+      yield List.unmodifiable(inventoryById.values);
     }
   }
 
   @override
   Future<List<PharmacyDetailModel>> getPharmacies() async {
-    try {
-      final snapshot = await _firestore
-          .collection(FirestoreCollections.pharmacies)
-          .where(FirestoreFields.isActive, isEqualTo: true)
-          .get();
-
-      if (snapshot.docs.isNotEmpty) {
-        return snapshot.docs.map((doc) {
-          return PharmacyDetailModel.fromMap(doc.data(), documentId: doc.id);
-        }).toList();
-      }
-    } catch (_) {}
-    return defaultPharmacies;
+    final snapshot = await _firestore
+        .collection(FirestoreCollections.pharmacies)
+        .where(FirestoreFields.isActive, isEqualTo: true)
+        .get();
+    return snapshot.docs
+        .map(
+          (doc) => PharmacyDetailModel.fromMap(doc.data(), documentId: doc.id),
+        )
+        .toList();
   }
 
   @override
   Future<List<PharmacyInventoryItemModel>> getInventoryForPharmacy(
     String pharmacyId,
   ) async {
-    final multiInventory = generateMultiPharmacyInventory();
-    return multiInventory[pharmacyId] ?? generate120Medicines();
+    final snapshot = await _firestore
+        .collection(FirestoreCollections.inventory)
+        .where('pharmacyId', isEqualTo: pharmacyId)
+        .where(FirestoreFields.publicVisible, isEqualTo: true)
+        .get();
+    return snapshot.docs
+        .map(
+          (doc) => PharmacyInventoryItemModel.fromMap(
+            doc.data(),
+            documentId: doc.id,
+          ),
+        )
+        .toList();
+  }
+
+  static Future<void> _yieldToWeb(int index) async {
+    if (kIsWeb && index > 0 && index % 256 == 0) {
+      await Future<void>.delayed(Duration.zero);
+    }
   }
 }

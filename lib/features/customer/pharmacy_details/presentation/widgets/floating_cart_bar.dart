@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:depi_final_project/core/theme/app_colors.dart';
 import 'package:depi_final_project/core/theme/app_styles.dart';
+import 'package:depi_final_project/core/utils/localized_currency.dart';
 
 class FloatingCartBar extends StatelessWidget {
   final double totalAmount;
@@ -89,7 +90,7 @@ class FloatingCartBar extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      '${totalAmount.toStringAsFixed(0)} ج.م',
+                      context.formatEgp(totalAmount),
                       style: AppTextStyles.headlineSmall.copyWith(
                         color: AppColors.primary,
                         fontWeight: FontWeight.w800,
