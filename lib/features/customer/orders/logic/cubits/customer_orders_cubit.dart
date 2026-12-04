@@ -1,15 +1,16 @@
 import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:depi_final_project/core/models/address_model.dart';
 import 'package:depi_final_project/core/models/order_model.dart';
 import 'package:depi_final_project/features/customer/cart/data/models/cart_pharmacy_group.dart';
 import 'package:depi_final_project/features/customer/cart/logic/cubits/customer_cart_cubit.dart';
 import 'package:depi_final_project/features/customer/orders/data/repositories/customer_order_repository.dart';
-import 'package:depi_final_project/features/customer/pharmacy_details/data/models/pharmacy_detail_model.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/data/models/pharmacy_inventory_item_model.dart';
 import 'package:depi_final_project/features/customer/pharmacy_search/data/repositories/firebase_pharmacy_search_repository.dart';
 import 'package:depi_final_project/features/customer/pharmacy_search/data/repositories/pharmacy_search_repository.dart';
 import 'package:depi_final_project/features/customer/shared/services/medicine_api_service.dart';
+
 import 'customer_orders_state.dart';
 
 class CustomerOrdersCubit extends Cubit<CustomerOrdersState> {
@@ -39,7 +40,9 @@ class CustomerOrdersCubit extends Cubit<CustomerOrdersState> {
   }
 
   Future<void> loadInitialData() async {
-    emit(state.copyWith(status: CustomerOrdersStatus.loading, clearError: true));
+    emit(
+      state.copyWith(status: CustomerOrdersStatus.loading, clearError: true),
+    );
 
     _ordersSubscription?.cancel();
     _ordersSubscription = repository.watchCustomerOrders().listen(
@@ -171,10 +174,7 @@ class CustomerOrdersCubit extends Cubit<CustomerOrdersState> {
     }
 
     emit(
-      state.copyWith(
-        status: CustomerOrdersStatus.submitting,
-        clearError: true,
-      ),
+      state.copyWith(status: CustomerOrdersStatus.submitting, clearError: true),
     );
 
     try {
@@ -216,11 +216,7 @@ class CustomerOrdersCubit extends Cubit<CustomerOrdersState> {
       await repository.cancelOrder(orderId);
       return true;
     } catch (error) {
-      emit(
-        state.copyWith(
-          errorMessage: error.toString(),
-        ),
-      );
+      emit(state.copyWith(errorMessage: error.toString()));
       return false;
     }
   }
@@ -230,11 +226,7 @@ class CustomerOrdersCubit extends Cubit<CustomerOrdersState> {
       await repository.requestReturn(orderId, reason);
       return true;
     } catch (error) {
-      emit(
-        state.copyWith(
-          errorMessage: error.toString(),
-        ),
-      );
+      emit(state.copyWith(errorMessage: error.toString()));
       return false;
     }
   }
@@ -246,14 +238,9 @@ class CustomerOrdersCubit extends Cubit<CustomerOrdersState> {
   ) async {
     final inventoryRepository =
         pharmacySearchRepository ?? FirebasePharmacySearchRepository();
-    final pharmacies = await inventoryRepository.getPharmacies();
-    PharmacyDetailModel? pharmacy;
-    for (final candidate in pharmacies) {
-      if (candidate.id == order.pharmacyId) {
-        pharmacy = candidate;
-        break;
-      }
-    }
+    final pharmacy = await inventoryRepository.getPharmacyById(
+      order.pharmacyId,
+    );
     if (pharmacy == null) return 0;
     final inventory = await inventoryRepository.getInventoryForPharmacy(
       order.pharmacyId,

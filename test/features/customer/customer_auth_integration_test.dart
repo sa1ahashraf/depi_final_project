@@ -18,12 +18,14 @@ import 'package:depi_final_project/features/authentication/authentication/data/m
 import 'package:depi_final_project/features/authentication/authentication/data/repositories/auth_repository.dart';
 import 'package:depi_final_project/features/authentication/authentication/logic/cubit/auth_cubit.dart';
 import 'package:depi_final_project/features/customer/cart/logic/cubits/customer_cart_cubit.dart';
-import 'package:depi_final_project/features/customer/cart/data/services/paymob_service.dart';
 import 'package:depi_final_project/features/customer/cart/presentation/screens/customer_cart_screen.dart';
 import 'package:depi_final_project/features/customer/orders/data/repositories/firebase_customer_order_repository.dart';
+import 'package:depi_final_project/features/customer/orders/data/services/customer_order_service.dart';
 import 'package:depi_final_project/features/customer/orders/logic/cubits/customer_orders_cubit.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/data/models/pharmacy_detail_model.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/data/models/pharmacy_inventory_item_model.dart';
+import 'package:depi_final_project/features/customer/pharmacy_details/data/models/pharmacy_review_model.dart';
+import 'package:depi_final_project/features/customer/pharmacy_details/data/repositories/pharmacy_review_repository.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/presentation/screens/pharmacy_details_screen.dart';
 import 'package:depi_final_project/features/customer/pharmacy_search/presentation/screens/pharmacy_search_screen.dart';
 import 'package:depi_final_project/features/customer/shared/services/medicine_api_service.dart';
@@ -100,22 +102,42 @@ class _FakeAuthRepository implements AuthRepository {
   }
 }
 
-class _FakeCheckoutService extends PaymobService {
+class _FakeCheckoutService extends CustomerOrderService {
   int? expectedAmountCents;
   List<Map<String, Object?>>? items;
   Map<String, Object?>? deliveryAddress;
 
   @override
-  Future<List<String>> createCashOnDeliveryOrders({
+  Future<List<String>> submitCashOnDeliveryRequests({
     required int expectedAmountCents,
     required List<Map<String, Object?>> items,
     required Map<String, Object?> deliveryAddress,
+    required double deliveryFeePerPharmacy,
   }) async {
     this.expectedAmountCents = expectedAmountCents;
     this.items = items;
     this.deliveryAddress = deliveryAddress;
     return ['server-created-order'];
   }
+}
+
+class _EmptyPharmacyReviewRepository implements PharmacyReviewRepository {
+  @override
+  Stream<List<PharmacyReviewModel>> watchReviews(String pharmacyId) =>
+      Stream.value(const []);
+
+  @override
+  Stream<bool> watchReviewForOrder({
+    required String pharmacyId,
+    required String orderId,
+  }) => Stream.value(false);
+
+  @override
+  Future<void> submitReview({
+    required String orderId,
+    required int rating,
+    required String comment,
+  }) async {}
 }
 
 void main() {
@@ -302,6 +324,7 @@ void main() {
           homeScreen: PharmacyDetailsScreen(
             pharmacyId: 'pharmacy_al_nour',
             repository: mockDetailsRepo,
+            reviewRepository: _EmptyPharmacyReviewRepository(),
             medicineApiService: _localMedicineApiService(),
           ),
         ),
@@ -317,7 +340,7 @@ void main() {
   );
 
   testWidgets(
-    'CustomerCartScreen uses auth profile and submits checkout to trusted backend',
+    'CustomerCartScreen uses auth profile and submits order requests',
     (WidgetTester tester) async {
       tester.view.physicalSize = const Size(390 * 2.0, 1000 * 2.0);
       tester.view.devicePixelRatio = 2.0;
@@ -351,7 +374,7 @@ void main() {
           authCubit: authCubit,
           cartCubit: cartCubit,
           ordersCubit: ordersCubit,
-          homeScreen: CustomerCartScreen(paymentService: checkoutService),
+          homeScreen: CustomerCartScreen(orderService: checkoutService),
         ),
       );
       await tester.pumpAndSettle();
@@ -383,6 +406,8 @@ void main() {
       expect(checkoutService.items, hasLength(1));
       expect(checkoutService.items!.single['inventoryId'], medicine.id);
       expect(checkoutService.items!.single['pharmacyId'], pharmacy.id);
+      expect(checkoutService.items!.single['medicineName'], medicine.name);
+      expect(checkoutService.items!.single['unitPrice'], medicine.price);
       expect(checkoutService.items!.single.containsKey('customerId'), isFalse);
       expect(
         checkoutService.deliveryAddress!['address'],

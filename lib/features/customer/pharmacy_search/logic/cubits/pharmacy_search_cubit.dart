@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:depi_final_project/core/enums/medicine_form.dart';
@@ -9,6 +10,7 @@ import 'package:depi_final_project/features/customer/pharmacy_details/data/model
 import 'package:depi_final_project/features/customer/shared/services/medicine_api_service.dart';
 
 import '../../data/models/pharmacy_search_result_model.dart';
+import '../../data/models/pharmacy_search_bounds.dart';
 import '../../data/models/pharmacy_sort_option.dart';
 import '../../data/models/search_filter_options.dart';
 import '../../data/repositories/firebase_pharmacy_search_repository.dart';
@@ -31,6 +33,11 @@ class PharmacySearchCubit extends Cubit<PharmacySearchState> {
   StreamSubscription<List<PharmacyDetailModel>>? _pharmaciesSubscription;
   StreamSubscription<List<PharmacyInventoryItemModel>>?
   _inventoriesSubscription;
+  Timer? _inventoryRefreshTimer;
+  List<PharmacyInventoryItemModel>? _pendingInventories;
+  List<PharmacyInventoryItemModel>? _lastReceivedInventories;
+  List<String>? _lastPharmacyIds;
+  bool _inventoryRefreshRunning = false;
   int _priceRefreshGeneration = 0;
 
   PharmacySearchCubit({
@@ -66,54 +73,131 @@ class PharmacySearchCubit extends Cubit<PharmacySearchState> {
   }
 
   void loadData() {
-    emit(state.copyWith(status: PharmacySearchStatus.loading));
+    final latitude = state.userLatitude;
+    final longitude = state.userLongitude;
+    if (latitude == null || longitude == null) {
+      emit(
+        state.copyWith(
+          status: PharmacySearchStatus.initial,
+          results: const [],
+          allPharmacies: const [],
+          allInventories: const [],
+          clearErrorMessage: true,
+        ),
+      );
+      return;
+    }
+
+    _inventoryRefreshTimer?.cancel();
+    _pendingInventories = null;
+    _lastReceivedInventories = null;
+    _lastPharmacyIds = null;
+    _priceRefreshGeneration++;
+    emit(
+      state.copyWith(
+        status: PharmacySearchStatus.loading,
+        results: const [],
+        allPharmacies: const [],
+        allInventories: const [],
+        clearErrorMessage: true,
+      ),
+    );
 
     _pharmaciesSubscription?.cancel();
     _inventoriesSubscription?.cancel();
 
-    _pharmaciesSubscription = repository.getPharmaciesStream().listen(
-      (pharmacies) {
-        final categories = _extractCategories(state.allInventories);
-        final results = _computeResults(
-          pharmacies,
-          state.allInventories,
-          state.searchQuery,
-          state.sortOption,
-          state.filters,
-          userLatitude: state.userLatitude,
-          userLongitude: state.userLongitude,
-        );
-        emit(
-          state.copyWith(
-            allPharmacies: pharmacies,
-            results: results,
-            categories: categories,
-          ),
-        );
-      },
-      onError: (dynamic error) {
-        emit(
-          state.copyWith(
-            status: PharmacySearchStatus.error,
-            errorMessage: error.toString(),
-          ),
-        );
-      },
+    final bounds = PharmacySearchBounds.around(
+      latitude: latitude,
+      longitude: longitude,
+      radiusKm: 15,
     );
+    _pharmaciesSubscription = repository
+        .getPharmaciesStream(bounds)
+        .listen(
+          (pharmacies) {
+            final results = _computeResults(
+              pharmacies,
+              state.allInventories,
+              state.searchQuery,
+              state.sortOption,
+              state.filters,
+              userLatitude: state.userLatitude,
+              userLongitude: state.userLongitude,
+            );
+            emit(
+              state.copyWith(
+                allPharmacies: pharmacies,
+                results: results,
+                categories: _extractCategories(state.allInventories),
+              ),
+            );
+            final pharmacyIds =
+                pharmacies.map((pharmacy) => pharmacy.id).toList()..sort();
+            if (_samePharmacyIds(_lastPharmacyIds, pharmacyIds)) return;
+            _lastPharmacyIds = pharmacyIds;
+            unawaited(_inventoriesSubscription?.cancel());
+            _pendingInventories = null;
+            _lastReceivedInventories = null;
+            _priceRefreshGeneration++;
+            _inventoriesSubscription = repository
+                .getInventoryForPharmaciesStream(pharmacyIds)
+                .listen(
+                  _queueInventoryRefresh,
+                  onError: (Object error, StackTrace stackTrace) {
+                    _handleNearbyLoadError(error, stackTrace);
+                  },
+                );
+          },
+          onError: (Object error, StackTrace stackTrace) {
+            _handleNearbyLoadError(error, stackTrace);
+          },
+        );
+  }
 
-    _inventoriesSubscription = repository.getAllInventoriesStream().listen(
-      (inventories) {
-        unawaited(_applyOfficialPrices(inventories));
-      },
-      onError: (dynamic error) {
+  void _handleNearbyLoadError(Object error, StackTrace stackTrace) {
+        debugPrint('Nearby pharmacy query failed: $error\n$stackTrace');
         emit(
           state.copyWith(
             status: PharmacySearchStatus.error,
-            errorMessage: error.toString(),
+            errorMessage:
+                'تعذر تحميل الصيدليات القريبة. يرجى المحاولة مرة أخرى لاحقاً.',
           ),
         );
-      },
-    );
+  }
+
+  bool _samePharmacyIds(List<String>? previous, List<String> current) {
+    if (previous == null || previous.length != current.length) return false;
+    for (var index = 0; index < previous.length; index++) {
+      if (previous[index] != current[index]) return false;
+    }
+    return true;
+  }
+
+  void _queueInventoryRefresh(List<PharmacyInventoryItemModel> inventories) {
+    if (_sameInventorySnapshot(_lastReceivedInventories, inventories)) return;
+    _lastReceivedInventories = List.unmodifiable(inventories);
+    _pendingInventories = inventories;
+    _inventoryRefreshTimer?.cancel();
+    _inventoryRefreshTimer = Timer(const Duration(milliseconds: 120), () {
+      unawaited(_drainInventoryRefreshes());
+    });
+  }
+
+  Future<void> _drainInventoryRefreshes() async {
+    if (_inventoryRefreshRunning || isClosed) return;
+    _inventoryRefreshRunning = true;
+    try {
+      while (_pendingInventories != null && !isClosed) {
+        final inventories = _pendingInventories!;
+        _pendingInventories = null;
+        await _applyOfficialPrices(inventories);
+      }
+    } finally {
+      _inventoryRefreshRunning = false;
+      if (_pendingInventories != null && !isClosed) {
+        unawaited(_drainInventoryRefreshes());
+      }
+    }
   }
 
   Future<void> _applyOfficialPrices(
@@ -121,8 +205,8 @@ class PharmacySearchCubit extends Cubit<PharmacySearchState> {
   ) async {
     final generation = ++_priceRefreshGeneration;
     try {
-      final pricedInventories = await medicineApiService.loadUnifiedCatalog(
-        firestoreInventory: inventories,
+      final pricedInventories = await medicineApiService.applyOfficialPrices(
+        inventories,
       );
       if (isClosed || generation != _priceRefreshGeneration) return;
       emit(
@@ -151,6 +235,38 @@ class PharmacySearchCubit extends Cubit<PharmacySearchState> {
         ),
       );
     }
+  }
+
+  static bool _sameInventorySnapshot(
+    List<PharmacyInventoryItemModel>? previous,
+    List<PharmacyInventoryItemModel> current,
+  ) {
+    if (previous == null || previous.length != current.length) return false;
+    final previousById = {for (final item in previous) item.id: item};
+    if (previousById.length != current.length) return false;
+    for (final item in current) {
+      final old = previousById[item.id];
+      if (old == null ||
+          old.pharmacyId != item.pharmacyId ||
+          old.medicineId != item.medicineId ||
+          old.name != item.name ||
+          old.genericName != item.genericName ||
+          old.description != item.description ||
+          old.category != item.category ||
+          old.price != item.price ||
+          old.priceVerified != item.priceVerified ||
+          old.quantity != item.quantity ||
+          old.reservedQuantity != item.reservedQuantity ||
+          old.stockVerified != item.stockVerified ||
+          old.unitDescription != item.unitDescription ||
+          old.form != item.form ||
+          old.iconType != item.iconType ||
+          old.isAvailable != item.isAvailable ||
+          old.publicVisible != item.publicVisible) {
+        return false;
+      }
+    }
+    return true;
   }
 
   void updateSearchQuery(String query) {
@@ -208,6 +324,13 @@ class PharmacySearchCubit extends Cubit<PharmacySearchState> {
   }
 
   Future<void> requestCurrentLocation() async {
+    emit(
+      state.copyWith(
+        status: PharmacySearchStatus.loading,
+        isRequestingLocation: true,
+        clearLocationError: true,
+      ),
+    );
     try {
       if (!await Geolocator.isLocationServiceEnabled()) {
         throw const LocationAccessException('disabled');
@@ -217,8 +340,10 @@ class PharmacySearchCubit extends Cubit<PharmacySearchState> {
       if (permission == LocationPermission.denied) {
         permission = await Geolocator.requestPermission();
       }
-      if (permission == LocationPermission.denied ||
-          permission == LocationPermission.deniedForever) {
+      if (permission == LocationPermission.deniedForever) {
+        throw const LocationAccessException('permanentlyDenied');
+      }
+      if (permission == LocationPermission.denied) {
         throw const LocationAccessException('denied');
       }
 
@@ -229,10 +354,39 @@ class PharmacySearchCubit extends Cubit<PharmacySearchState> {
         ),
       );
       updateUserCoordinates(position.latitude, position.longitude);
-    } on LocationAccessException {
+      loadData();
+    } on LocationAccessException catch (error) {
+      emit(
+        state.copyWith(
+          status: state.userLatitude == null
+              ? PharmacySearchStatus.initial
+              : PharmacySearchStatus.loaded,
+          isRequestingLocation: false,
+          locationErrorCode: error.code,
+        ),
+      );
       rethrow;
     } on Exception catch (error) {
-      throw LocationAccessException('unavailable', error);
+      final locationError = LocationAccessException('unavailable', error);
+      emit(
+        state.copyWith(
+          status: state.userLatitude == null
+              ? PharmacySearchStatus.initial
+              : PharmacySearchStatus.loaded,
+          isRequestingLocation: false,
+          locationErrorCode: locationError.code,
+          errorMessage: locationError.toString(),
+        ),
+      );
+      throw locationError;
+    }
+  }
+
+  Future<void> initialize() async {
+    try {
+      await requestCurrentLocation();
+    } on LocationAccessException {
+      // The state carries the specific permission/service error for the screen.
     }
   }
 
@@ -260,6 +414,9 @@ class PharmacySearchCubit extends Cubit<PharmacySearchState> {
         userLatitude: latitude,
         userLongitude: longitude,
         results: results,
+        isRequestingLocation: false,
+        clearLocationError: true,
+        clearErrorMessage: true,
       ),
     );
   }
@@ -288,20 +445,18 @@ class PharmacySearchCubit extends Cubit<PharmacySearchState> {
     }
 
     for (final pharmacy in pharmacies) {
-      final hasUserLocation = userLatitude != null && userLongitude != null;
-      final distanceKm = hasUserLocation && pharmacy.hasValidCoordinates
-          ? calculateDistanceKm(
-              userLatitude,
-              userLongitude,
-              pharmacy.latitude,
-              pharmacy.longitude,
-            )
-          : double.nan;
-      if (!filters.allPharmacies &&
-          hasUserLocation &&
-          (!distanceKm.isFinite || distanceKm > 5)) {
+      if (userLatitude == null ||
+          userLongitude == null ||
+          !pharmacy.hasValidCoordinates) {
         continue;
       }
+      final distanceKm = calculateDistanceKm(
+        userLatitude,
+        userLongitude,
+        pharmacy.latitude,
+        pharmacy.longitude,
+      );
+      if (!distanceKm.isFinite || distanceKm > 15) continue;
 
       final pharmacyWithDistance = pharmacy.copyWith(distanceKm: distanceKm);
       // 1. Pharmacy-level filtering
@@ -310,13 +465,6 @@ class PharmacySearchCubit extends Cubit<PharmacySearchState> {
 
       final deliveryMinutes = _parseDeliveryMinutes(pharmacy.deliveryTime);
       if (filters.fastDeliveryOnly && deliveryMinutes > 30) continue;
-
-      if (filters.digitalPaymentOnly) {
-        final hasDigital = pharmacy.paymentMethods.any(
-          (p) => p.contains('Paymob') || p.contains('فودافون كاش'),
-        );
-        if (!hasDigital) continue;
-      }
 
       final pharmacyItems = inventoryByPharmacy[pharmacy.id] ?? [];
 
@@ -409,11 +557,6 @@ class PharmacySearchCubit extends Cubit<PharmacySearchState> {
     }
 
     // 3. Sorting
-    if (filters.allPharmacies) {
-      _sortNearestFirst(results);
-      return results;
-    }
-
     switch (sortOption) {
       case PharmacySortOption.nearest:
         _sortNearestFirst(results);
@@ -505,6 +648,7 @@ class PharmacySearchCubit extends Cubit<PharmacySearchState> {
 
   @override
   Future<void> close() {
+    _inventoryRefreshTimer?.cancel();
     _pharmaciesSubscription?.cancel();
     _inventoriesSubscription?.cancel();
     return super.close();

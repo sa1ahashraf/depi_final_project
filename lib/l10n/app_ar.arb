@@ -17,8 +17,6 @@
   "cartTitle": "سلة المشتريات والدفع",
   "paymentMethod": "طريقة الدفع",
   "cashOnDelivery": "دفع عند الاستلام",
-  "cardPaymob": "بطاقة بنكية (Paymob)",
-  "walletPaymob": "محفظة إلكترونية (Paymob / Vodafone Cash)",
   "invoiceSummary": "ملخص الفاتورة",
   "medicineSubtotal": "إجمالي الأدوية المحددة",
   "deliveryFee": "رسوم التوصيل",
@@ -79,13 +77,33 @@
       "radius": {}
     }
   },
-  "locationUpdated": "تم تحديث موقعك وترتيب الصيدليات حسب القرب",
+  "locationUpdated": "تم تحديث موقعك، وتُعرض الصيدليات ضمن 15 كم",
   "useMyLocation": "استخدم موقعي الحالي",
   "locationServicesDisabled": "خدمة الموقع غير مفعّلة",
   "locationPermissionDenied": "لم يتم السماح بالوصول إلى موقعك",
+  "locationPermissionPermanentlyDenied": "تم رفض إذن الموقع نهائياً. افتح الإعدادات للسماح به.",
+  "locationRequired": "اسمح بالوصول إلى موقعك لعرض الصيدليات القريبة.",
+  "retryLocation": "حاول مرة أخرى",
+  "openSettings": "فتح الإعدادات",
+  "openSettingsFailed": "تعذر فتح إعدادات الموقع",
+  "noNearbyPharmacies": "لا توجد صيدليات ذات مواقع صحيحة ضمن 15 كم.",
+  "pharmacyLoadFailed": "تعذر تحميل الصيدليات القريبة",
   "locationRequestFailed": "تعذر تحديد موقعك: {error}",
-  "withinFiveKm": "ضمن 5 كم",
-  "allPharmacies": "كل الصيدليات",
+  "within15Km": "ضمن 15 كم",
+  "reviewsTitle": "تقييمات العملاء",
+  "noReviews": "لا توجد تقييمات بعد",
+  "reviewsLoadFailed": "تعذر تحميل التقييمات: {error}",
+  "@reviewsLoadFailed": {
+    "placeholders": {
+      "error": {}
+    }
+  },
+  "ratePharmacy": "قيّم الصيدلية",
+  "reviewCommentHint": "اكتب تجربتك (اختياري)",
+  "submitReview": "إرسال التقييم",
+  "reviewSubmitted": "شكراً لك، تم إرسال تقييمك.",
+  "reviewAlreadySubmitted": "سبق أن قيّمت هذا الطلب.",
+  "manualReturnSubmitted": "تم إرسال طلب الإرجاع للمراجعة اليدوية.",
   "searchMedicineHint": "ابحث عن دواء (مثل Panadol أو باراسيتامول)...",
   "filterResults": "تصفية النتائج",
   "nearest": "الأقرب إليك",
@@ -115,8 +133,6 @@
   "verifiedPharmaciesHint": "صيدليات موثوقة ومطابقة لمعايير وزارة الصحة",
   "fastDeliveryOnly": "توصيل فوري (أقل من 30 دقيقة)",
   "fastDeliveryHint": "صيدليات ذات سرعة توصيل عالية قريبة منك",
-  "digitalPaymentOnly": "دفع إلكتروني (InstaPay / فودافون كاش)",
-  "digitalPaymentHint": "صيدليات تقبل الدفع الرقمي اللحظي",
   "distanceFilter": "نطاق المسافة",
   "medicineFilters": "فلاتر الأدوية والمخزون",
   "inStockOnly": "الأدوية المتوفرة بالمخزون فقط",
@@ -169,5 +185,47 @@
         "type": "int"
       }
     }
-  }
+  },
+  "homeTab": "الرئيسية",
+  "conversationsTab": "المحادثات",
+  "profileTitle": "حسابي الشخصي",
+  "profileSubtitle": "إدارة بياناتك وطلباتك وإعدادات الأمان",
+  "previousOrders": "طلباتي السابقة",
+  "viewAllOrders": "عرض الكل",
+  "noPreviousOrders": "لا توجد طلبات سابقة",
+  "ordersLoading": "جارٍ تحميل الطلبات...",
+  "ordersLoadFailed": "تعذر تحميل الطلبات",
+  "retry": "إعادة المحاولة",
+  "accountSecurity": "إعدادات الحساب والأمان",
+  "securitySubtitle": "تعديل بيانات الهاتف والتحكم في وسائل الحماية",
+  "editProfile": "تعديل البيانات",
+  "saveChanges": "حفظ التغييرات",
+  "profileFullName": "الاسم الكامل",
+  "phoneNumber": "رقم الهاتف",
+  "emailAddress": "البريد الإلكتروني",
+  "emailVerified": "موثق",
+  "memberSince": "عضو منذ {date}",
+  "@memberSince": {
+    "placeholders": {
+      "date": {}
+    }
+  },
+  "changePassword": "تغيير كلمة المرور",
+  "currentPassword": "كلمة المرور الحالية",
+  "newPassword": "كلمة المرور الجديدة",
+  "confirmNewPassword": "تأكيد كلمة المرور الجديدة",
+  "passwordMismatch": "كلمتا المرور غير متطابقتين",
+  "passwordTooShort": "يجب أن تتكون كلمة المرور من 6 أحرف على الأقل",
+  "profileSaved": "تم حفظ بياناتك بنجاح",
+  "passwordChanged": "تم تغيير كلمة المرور بنجاح",
+  "nameRequired": "يرجى إدخال الاسم الكامل",
+  "phoneInvalid": "يرجى إدخال رقم هاتف صحيح",
+  "profileMissing": "تعذر العثور على ملفك الشخصي المحفوظ",
+  "passwordProviderUnavailable": "تغيير كلمة المرور غير متاح لهذا الحساب",
+  "invalidCurrentPassword": "كلمة المرور الحالية غير صحيحة",
+  "reauthenticationRequired": "يرجى تسجيل الدخول مجدداً قبل تغيير كلمة المرور",
+  "weakPassword": "كلمة المرور ضعيفة، اختر كلمة مرور أقوى",
+  "profileNetworkError": "تعذر الاتصال بالخدمة. تحقق من اتصال الإنترنت وحاول مجدداً",
+  "profileGenericError": "تعذر إكمال العملية. حاول مجدداً",
+  "profileLoadFailed": "تعذر تحميل بيانات الحساب"
 }

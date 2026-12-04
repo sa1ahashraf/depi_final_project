@@ -38,6 +38,27 @@ class ChatModel {
     this.updatedAt,
   });
 
+  ChatModel copyWith({String? pharmacyName}) {
+    return ChatModel(
+      id: id,
+      customerId: customerId,
+      pharmacyId: pharmacyId,
+      customerName: customerName,
+      pharmacyName: pharmacyName ?? this.pharmacyName,
+      customerPhotoUrl: customerPhotoUrl,
+      pharmacyPhotoUrl: pharmacyPhotoUrl,
+      customerPhone: customerPhone,
+      pharmacyPhone: pharmacyPhone,
+      lastMessage: lastMessage,
+      lastMessageAt: lastMessageAt,
+      customerUnreadCount: customerUnreadCount,
+      pharmacyUnreadCount: pharmacyUnreadCount,
+      orderReference: orderReference,
+      createdAt: createdAt,
+      updatedAt: updatedAt,
+    );
+  }
+
   factory ChatModel.fromMap(
     Map<String, dynamic> map, {
     required String documentId,

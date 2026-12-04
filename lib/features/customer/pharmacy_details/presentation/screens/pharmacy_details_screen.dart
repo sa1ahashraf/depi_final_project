@@ -13,6 +13,7 @@ import 'package:depi_final_project/features/customer/cart/presentation/screens/c
 import 'package:depi_final_project/features/customer/pharmacy_details/data/models/pharmacy_detail_model.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/data/repositories/firebase_pharmacy_details_repository.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/data/repositories/pharmacy_details_repository.dart';
+import 'package:depi_final_project/features/customer/pharmacy_details/data/repositories/pharmacy_review_repository.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/logic/cubits/pharmacy_details_cubit.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/logic/cubits/pharmacy_details_state.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/presentation/widgets/cart_bottom_sheet_widget.dart';
@@ -24,6 +25,7 @@ import 'package:depi_final_project/features/customer/pharmacy_details/presentati
 import 'package:depi_final_project/features/customer/pharmacy_details/presentation/widgets/missing_medicine_card.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/presentation/widgets/pharmacy_header_widget.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/presentation/widgets/pharmacy_info_card.dart';
+import 'package:depi_final_project/features/customer/pharmacy_details/presentation/widgets/pharmacy_reviews_section.dart';
 import 'package:depi_final_project/features/customer/shared/customer_auth_helper.dart';
 import 'package:depi_final_project/features/customer/shared/services/medicine_api_service.dart';
 import 'package:depi_final_project/features/customer/shared/widgets/customer_bottom_nav_bar.dart';
@@ -32,6 +34,7 @@ class PharmacyDetailsScreen extends StatelessWidget {
   final String pharmacyId;
   final PharmacyDetailModel? pharmacy;
   final PharmacyDetailsRepository? repository;
+  final PharmacyReviewRepository? reviewRepository;
   final MedicineApiService? medicineApiService;
   final bool preloadCartForDemo;
   final String initialSearchQuery;
@@ -41,6 +44,7 @@ class PharmacyDetailsScreen extends StatelessWidget {
     this.pharmacyId = 'pharmacy_al_nour',
     this.pharmacy,
     this.repository,
+    this.reviewRepository,
     this.medicineApiService,
     this.preloadCartForDemo = false,
     this.initialSearchQuery = '',
@@ -66,13 +70,22 @@ class PharmacyDetailsScreen extends StatelessWidget {
         }
         return cubit;
       },
-      child: const _PharmacyDetailsView(),
+      child: _PharmacyDetailsView(
+        pharmacyId: pharmacyId,
+        reviewRepository: reviewRepository,
+      ),
     );
   }
 }
 
 class _PharmacyDetailsView extends StatefulWidget {
-  const _PharmacyDetailsView();
+  final String pharmacyId;
+  final PharmacyReviewRepository? reviewRepository;
+
+  const _PharmacyDetailsView({
+    required this.pharmacyId,
+    this.reviewRepository,
+  });
 
   @override
   State<_PharmacyDetailsView> createState() => _PharmacyDetailsViewState();
@@ -106,7 +119,7 @@ class _PharmacyDetailsViewState extends State<_PharmacyDetailsView> {
 
     return Scaffold(
       backgroundColor: const Color(0xFFFAFCFC),
-      bottomNavigationBar: const CustomerBottomNavBar(currentIndex: 0),
+      bottomNavigationBar: const CustomerBottomNavBar(currentIndex: 1),
       body: SafeArea(
         child: BlocConsumer<PharmacyDetailsCubit, PharmacyDetailsState>(
           listener: (context, state) {
@@ -120,9 +133,30 @@ class _PharmacyDetailsViewState extends State<_PharmacyDetailsView> {
             }
           },
           builder: (context, state) {
-            final pharmacy =
-                state.pharmacy ??
-                FirebasePharmacyDetailsRepository.defaultPharmacy;
+            final pharmacy = state.pharmacy;
+            if (pharmacy == null) {
+              return Center(
+                child:
+                    state.status == PharmacyDetailsStatus.loading ||
+                        state.status == PharmacyDetailsStatus.initial
+                    ? const CircularProgressIndicator()
+                    : Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            state.errorMessage ?? 'تعذر تحميل بيانات الصيدلية',
+                          ),
+                          const SizedBox(height: 12),
+                          OutlinedButton(
+                            onPressed: () => context
+                                .read<PharmacyDetailsCubit>()
+                                .loadPharmacyDetails(widget.pharmacyId),
+                            child: const Text('إعادة المحاولة'),
+                          ),
+                        ],
+                      ),
+              );
+            }
             final items = state.filteredItems;
 
             return Column(
@@ -141,6 +175,15 @@ class _PharmacyDetailsViewState extends State<_PharmacyDetailsView> {
                       // Pharmacy Info Card (License, Address, Payment badges)
                       SliverToBoxAdapter(
                         child: PharmacyInfoCard(pharmacy: pharmacy),
+                      ),
+
+                      SliverToBoxAdapter(
+                        child: PharmacyReviewsSection(
+                          pharmacyId: pharmacy.id,
+                          rating: pharmacy.rating,
+                          reviewCount: pharmacy.reviewCount,
+                          repository: widget.reviewRepository,
+                        ),
                       ),
 
                       // Search bar to find any medicine in pharmacy

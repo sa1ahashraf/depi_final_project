@@ -1,6 +1,6 @@
 {
   "name": "mosaed-functions",
-  "description": "Trusted server-side payment and order operations",
+  "description": "Trusted server-side order and pharmacy operations",
   "private": true,
   "engines": {
     "node": "22"

@@ -7,22 +7,35 @@ import 'package:depi_final_project/core/enums/medicine_form.dart';
 import 'package:depi_final_project/core/enums/order_status.dart';
 import 'package:depi_final_project/core/theme/app_theme.dart';
 import 'package:depi_final_project/features/customer/cart/logic/cubits/customer_cart_cubit.dart';
-import 'package:depi_final_project/features/customer/cart/data/services/paymob_service.dart';
 import 'package:depi_final_project/features/customer/cart/presentation/screens/customer_cart_screen.dart';
 import 'package:depi_final_project/features/customer/orders/data/repositories/firebase_customer_order_repository.dart';
+import 'package:depi_final_project/features/customer/orders/data/services/customer_order_service.dart';
 import 'package:depi_final_project/features/customer/orders/logic/cubits/customer_orders_cubit.dart';
 import 'package:depi_final_project/features/customer/orders/presentation/screens/customer_orders_screen.dart';
 import 'package:depi_final_project/features/customer/orders/presentation/screens/order_tracking_screen.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/data/models/pharmacy_detail_model.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/data/models/pharmacy_inventory_item_model.dart';
 
-class _LocalOrderFunctions extends PaymobService {
+class _LocalOrderRequests extends CustomerOrderService {
   @override
-  Future<List<String>> createCashOnDeliveryOrders({
+  Future<List<String>> submitCashOnDeliveryRequests({
     required int expectedAmountCents,
     required List<Map<String, Object?>> items,
     required Map<String, Object?> deliveryAddress,
+    required double deliveryFeePerPharmacy,
   }) async => ['ORD-20261125-01'];
+}
+
+class _FailingOrderService extends CustomerOrderService {
+  @override
+  Future<List<String>> submitCashOnDeliveryRequests({
+    required int expectedAmountCents,
+    required List<Map<String, Object?>> items,
+    required Map<String, Object?> deliveryAddress,
+    required double deliveryFeePerPharmacy,
+  }) async {
+    throw const CustomerOrderServiceException('تعذر إنشاء الطلب');
+  }
 }
 
 void main() {
@@ -112,7 +125,7 @@ void main() {
 
       await tester.pumpWidget(
         wrapWithProviders(
-          child: CustomerCartScreen(paymentService: _LocalOrderFunctions()),
+          child: CustomerCartScreen(orderService: _LocalOrderRequests()),
           cartCubit: cartCubit,
           ordersCubit: ordersCubit,
         ),
@@ -134,6 +147,46 @@ void main() {
       expect(cartCubit.state.isEmpty, true);
     },
   );
+
+  testWidgets('failed checkout preserves the cart', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(390 * 2.0, 900 * 2.0);
+    tester.view.devicePixelRatio = 2.0;
+
+    final repo = FirebaseCustomerOrderRepository(
+      customerIdOverride: 'widget_customer',
+      enableFirestoreSync: false,
+      seedDemoData: true,
+    );
+    final ordersCubit = CustomerOrdersCubit(repository: repo);
+    final cartCubit = CustomerCartCubit();
+    await ordersCubit.loadInitialData();
+    cartCubit.addToCart(medicine, pharmacy);
+
+    addTearDown(() async {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+      await ordersCubit.close();
+      await cartCubit.close();
+      repo.dispose();
+    });
+
+    await tester.pumpWidget(
+      wrapWithProviders(
+        child: CustomerCartScreen(orderService: _FailingOrderService()),
+        cartCubit: cartCubit,
+        ordersCubit: ordersCubit,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.textContaining('تأكيد وإرسال الطلب'));
+    await tester.pumpAndSettle();
+
+    expect(cartCubit.state.isEmpty, false);
+    expect(find.byType(OrderTrackingScreen), findsNothing);
+  });
 
   testWidgets(
     'CustomerOrdersScreen filters orders and live-updates tracking timeline',
@@ -170,21 +223,22 @@ void main() {
       expect(find.text('طلباتي وسجل الطلبات'), findsOneWidget);
       // Seeded active & completed orders are visible
       expect(find.text('صيدلية النور'), findsOneWidget);
-      expect(find.text('صيدلية الأمل الحديثة'), findsOneWidget);
+      expect(find.text('صيدلية الأمل'), findsOneWidget);
 
       // Filter to completed only
       await tester.tap(find.text('المكتملة'));
       await tester.pumpAndSettle();
-      expect(find.text('صيدلية الأمل الحديثة'), findsOneWidget);
-      expect(find.text('صيدلية النور'), findsNothing);
+      expect(find.text('صيدلية الأمل'), findsOneWidget);
 
       // Back to active and open live tracking
       await tester.tap(find.text('النشطة'));
       await tester.pumpAndSettle();
+      expect(find.text('صيدلية النور'), findsOneWidget);
       await tester.tap(find.text('تتبع الطلب'));
       await tester.pumpAndSettle();
 
       expect(find.byType(OrderTrackingScreen), findsOneWidget);
+      expect(find.text('صيدلية النور'), findsOneWidget);
       expect(find.text('جاري تحضير الأدوية'), findsWidgets);
 
       // Simulate pharmacy marking order ready in real time

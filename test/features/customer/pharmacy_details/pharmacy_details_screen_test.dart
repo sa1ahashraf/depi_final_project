@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -7,6 +8,8 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:depi_final_project/core/theme/app_theme.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/data/models/pharmacy_inventory_item_model.dart';
+import 'package:depi_final_project/features/customer/pharmacy_details/data/models/pharmacy_review_model.dart';
+import 'package:depi_final_project/features/customer/pharmacy_details/data/repositories/pharmacy_review_repository.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/presentation/screens/pharmacy_details_screen.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/presentation/widgets/medicine_card_widget.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/presentation/widgets/medicine_search_bar.dart';
@@ -16,6 +19,25 @@ import 'package:depi_final_project/features/customer/pharmacy_details/data/repos
 import 'package:depi_final_project/l10n/generated/app_localizations.dart';
 
 import 'pharmacy_details_cubit_test.dart';
+
+class _EmptyPharmacyReviewRepository implements PharmacyReviewRepository {
+  @override
+  Stream<List<PharmacyReviewModel>> watchReviews(String pharmacyId) =>
+      Stream.value(const []);
+
+  @override
+  Stream<bool> watchReviewForOrder({
+    required String pharmacyId,
+    required String orderId,
+  }) => Stream.value(false);
+
+  @override
+  Future<void> submitReview({
+    required String orderId,
+    required int rating,
+    required String comment,
+  }) async {}
+}
 
 void main() {
   testWidgets('PharmacyDetailsScreen renders every point in screenshot', (
@@ -48,6 +70,7 @@ void main() {
         home: PharmacyDetailsScreen(
           pharmacyId: 'pharmacy_al_nour',
           repository: mockRepo,
+          reviewRepository: _EmptyPharmacyReviewRepository(),
           medicineApiService: _localMedicineApiService(),
           preloadCartForDemo: true,
         ),
@@ -61,7 +84,7 @@ void main() {
     // - Pharmacy Name
     expect(find.text('صيدلية النور'), findsOneWidget);
     // - Rating
-    expect(find.text('4.8'), findsOneWidget);
+    expect(find.text('4.8 (5)'), findsNWidgets(2));
     // - Distance
     expect(find.textContaining('1.2 كم من موقعك'), findsOneWidget);
     // - Open Status
@@ -80,8 +103,8 @@ void main() {
       findsOneWidget,
     );
     // - Payment Badges
-    expect(find.text('إكسترا باي InstaPay'), findsOneWidget);
-    expect(find.text('فودافون كاش'), findsOneWidget);
+    expect(find.text('إكسترا باي InstaPay'), findsNothing);
+    expect(find.text('فودافون كاش'), findsNothing);
     expect(find.text('دفع عند الاستلام'), findsOneWidget);
 
     // 2.5 Verify Search Bar:
@@ -92,7 +115,7 @@ void main() {
     );
 
     // 3. Verify Category Filter Pills:
-    expect(find.textContaining('جميع الأدوية ('), findsOneWidget);
+    expect(find.text('جميع الأدوية'), findsOneWidget);
     expect(find.text('مسكنات وحرارة'), findsOneWidget);
     expect(find.text('البرد والإنفلونزا'), findsOneWidget);
 
@@ -204,6 +227,7 @@ void main() {
           home: PharmacyDetailsScreen(
             pharmacyId: 'pharmacy_al_nour',
             repository: mockRepo,
+            reviewRepository: _EmptyPharmacyReviewRepository(),
             medicineApiService: _localMedicineApiService(),
             preloadCartForDemo: false,
           ),

@@ -61,12 +61,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cashOnDelivery => 'Cash on delivery';
 
   @override
-  String get cardPaymob => 'Bank card (Paymob)';
-
-  @override
-  String get walletPaymob => 'Mobile wallet (Paymob / Vodafone Cash)';
-
-  @override
   String get invoiceSummary => 'Order summary';
 
   @override
@@ -200,7 +194,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get locationUpdated =>
-      'Location updated; pharmacies are sorted by distance';
+      'Location updated; showing pharmacies within 15 km';
 
   @override
   String get useMyLocation => 'Use my current location';
@@ -212,15 +206,66 @@ class AppLocalizationsEn extends AppLocalizations {
   String get locationPermissionDenied => 'Location permission was denied';
 
   @override
+  String get locationPermissionPermanentlyDenied =>
+      'Location permission is permanently denied. Open settings to allow it.';
+
+  @override
+  String get locationRequired =>
+      'Allow location access to see nearby pharmacies.';
+
+  @override
+  String get retryLocation => 'Try again';
+
+  @override
+  String get openSettings => 'Open settings';
+
+  @override
+  String get openSettingsFailed => 'Could not open location settings';
+
+  @override
+  String get noNearbyPharmacies =>
+      'No pharmacies with valid locations were found within 15 km.';
+
+  @override
+  String get pharmacyLoadFailed => 'Could not load nearby pharmacies';
+
+  @override
   String locationRequestFailed(Object error) {
     return 'Could not determine your location: $error';
   }
 
   @override
-  String get withinFiveKm => 'Within 5 km';
+  String get within15Km => 'Within 15 km';
 
   @override
-  String get allPharmacies => 'All Pharmacies';
+  String get reviewsTitle => 'Customer reviews';
+
+  @override
+  String get noReviews => 'No reviews yet';
+
+  @override
+  String reviewsLoadFailed(Object error) {
+    return 'Could not load reviews: $error';
+  }
+
+  @override
+  String get ratePharmacy => 'Rate pharmacy';
+
+  @override
+  String get reviewCommentHint => 'Your experience (optional)';
+
+  @override
+  String get submitReview => 'Submit review';
+
+  @override
+  String get reviewSubmitted => 'Thank you. Your review was submitted.';
+
+  @override
+  String get reviewAlreadySubmitted => 'You already reviewed this order.';
+
+  @override
+  String get manualReturnSubmitted =>
+      'Your return request was sent for manual review.';
 
   @override
   String get searchMedicineHint =>
@@ -277,12 +322,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get fastDeliveryHint => 'Show nearby pharmacies with faster delivery';
-
-  @override
-  String get digitalPaymentOnly => 'Digital payment (InstaPay / Vodafone Cash)';
-
-  @override
-  String get digitalPaymentHint => 'Show pharmacies accepting digital payments';
 
   @override
   String get distanceFilter => 'Distance';
@@ -369,4 +408,122 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get customerAccount => 'Customer account';
+
+  @override
+  String get homeTab => 'Home';
+
+  @override
+  String get conversationsTab => 'Conversations';
+
+  @override
+  String get profileTitle => 'My profile';
+
+  @override
+  String get profileSubtitle => 'Manage your details, orders, and security';
+
+  @override
+  String get previousOrders => 'Previous orders';
+
+  @override
+  String get viewAllOrders => 'View all';
+
+  @override
+  String get noPreviousOrders => 'No previous orders';
+
+  @override
+  String get ordersLoading => 'Loading orders...';
+
+  @override
+  String get ordersLoadFailed => 'Could not load orders';
+
+  @override
+  String get retry => 'Retry';
+
+  @override
+  String get accountSecurity => 'Account and security settings';
+
+  @override
+  String get securitySubtitle =>
+      'Update your phone and manage account security';
+
+  @override
+  String get editProfile => 'Edit profile';
+
+  @override
+  String get saveChanges => 'Save changes';
+
+  @override
+  String get profileFullName => 'Full name';
+
+  @override
+  String get phoneNumber => 'Phone number';
+
+  @override
+  String get emailAddress => 'Email address';
+
+  @override
+  String get emailVerified => 'Verified';
+
+  @override
+  String memberSince(Object date) {
+    return 'Member since $date';
+  }
+
+  @override
+  String get changePassword => 'Change password';
+
+  @override
+  String get currentPassword => 'Current password';
+
+  @override
+  String get newPassword => 'New password';
+
+  @override
+  String get confirmNewPassword => 'Confirm new password';
+
+  @override
+  String get passwordMismatch => 'Passwords do not match';
+
+  @override
+  String get passwordTooShort => 'Password must be at least 6 characters';
+
+  @override
+  String get profileSaved => 'Your profile was saved';
+
+  @override
+  String get passwordChanged => 'Your password was changed';
+
+  @override
+  String get nameRequired => 'Enter your full name';
+
+  @override
+  String get phoneInvalid => 'Enter a valid phone number';
+
+  @override
+  String get profileMissing => 'Your saved profile could not be found';
+
+  @override
+  String get passwordProviderUnavailable =>
+      'Password changes are unavailable for this account';
+
+  @override
+  String get invalidCurrentPassword => 'The current password is incorrect';
+
+  @override
+  String get reauthenticationRequired =>
+      'Please sign in again before changing your password';
+
+  @override
+  String get weakPassword => 'Choose a stronger password';
+
+  @override
+  String get profileNetworkError =>
+      'Could not connect. Check your internet connection and try again';
+
+  @override
+  String get profileGenericError =>
+      'The operation could not be completed. Please try again';
+
+  @override
+  String get profileLoadFailed => 'Could not load account details';
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:depi_final_project/l10n/generated/app_localizations.dart';
 import 'package:depi_final_project/core/theme/app_colors.dart';
 import 'package:depi_final_project/core/theme/app_styles.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/data/models/pharmacy_detail_model.dart';
@@ -17,6 +18,7 @@ class PharmacyHeaderWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
       child: Row(
@@ -78,8 +80,10 @@ class PharmacyHeaderWidget extends StatelessWidget {
                       Container(
                         width: 7,
                         height: 7,
-                        decoration: const BoxDecoration(
-                          color: AppColors.success,
+                        decoration: BoxDecoration(
+                          color: pharmacy.isOpen
+                              ? AppColors.success
+                              : const Color(0xFF94A3B8),
                           shape: BoxShape.circle,
                         ),
                       ),
@@ -93,32 +97,42 @@ class PharmacyHeaderWidget extends StatelessWidget {
                       ),
                       const SizedBox(width: 8),
                       // Distance
-                      Text(
-                        '•  ${pharmacy.distanceKm} كم من موقعك',
-                        style: AppTextStyles.labelSmall.copyWith(
-                          color: const Color(0xFF6B7280),
+                      if (pharmacy.distanceKm.isFinite)
+                        Text(
+                          '•  ${pharmacy.distanceKm.toStringAsFixed(1)} كم من موقعك',
+                          style: AppTextStyles.labelSmall.copyWith(
+                            color: const Color(0xFF6B7280),
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      // Rating
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(
-                            Icons.star_rounded,
-                            size: 16,
-                            color: Color(0xFFF59E0B),
-                          ),
-                          const SizedBox(width: 2),
-                          Text(
-                            pharmacy.rating.toStringAsFixed(1),
-                            style: AppTextStyles.labelSmall.copyWith(
-                              color: const Color(0xFFF59E0B),
-                              fontWeight: FontWeight.w700,
+                      if (pharmacy.reviewCount > 0) ...[
+                        const SizedBox(width: 8),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.star_rounded,
+                              size: 16,
+                              color: Color(0xFFF59E0B),
                             ),
+                            const SizedBox(width: 2),
+                            Text(
+                              '${pharmacy.rating.toStringAsFixed(1)} (${pharmacy.reviewCount})',
+                              style: AppTextStyles.labelSmall.copyWith(
+                                color: const Color(0xFFF59E0B),
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ] else ...[
+                        const SizedBox(width: 8),
+                        Text(
+                          l10n.noReviews,
+                          style: AppTextStyles.labelSmall.copyWith(
+                            color: const Color(0xFF6B7280),
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ],
                   ),
                 ),

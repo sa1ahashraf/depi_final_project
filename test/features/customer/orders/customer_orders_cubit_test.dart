@@ -10,6 +10,7 @@ import 'package:depi_final_project/features/customer/cart/logic/cubits/customer_
 import 'package:depi_final_project/features/customer/orders/data/repositories/firebase_customer_order_repository.dart';
 import 'package:depi_final_project/features/customer/orders/logic/cubits/customer_orders_cubit.dart';
 import 'package:depi_final_project/features/customer/orders/logic/cubits/customer_orders_state.dart';
+import 'package:depi_final_project/features/customer/orders/data/services/customer_order_service.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/data/models/pharmacy_detail_model.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/data/models/pharmacy_inventory_item_model.dart';
 import 'package:depi_final_project/features/customer/pharmacy_search/data/repositories/pharmacy_search_repository.dart';
@@ -19,22 +20,49 @@ import 'package:depi_final_project/features/customer/pharmacy_details/data/repos
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
+class _TestCustomerOrderService extends CustomerOrderService {
+  int _nextOrderId = 0;
+
+  @override
+  Future<List<String>> submitCashOnDeliveryRequests({
+    required int expectedAmountCents,
+    required List<Map<String, Object?>> items,
+    required Map<String, Object?> deliveryAddress,
+    required double deliveryFeePerPharmacy,
+  }) async {
+    final pharmacyIds = items
+        .map((item) => item['pharmacyId'])
+        .whereType<String>()
+        .toSet();
+    return [for (final _ in pharmacyIds) 'test_order_${++_nextOrderId}'];
+  }
+}
+
 class _MemoryPharmacySearchRepository implements PharmacySearchRepository {
   @override
-  Stream<List<PharmacyDetailModel>> getPharmaciesStream() async* {
+  Stream<List<PharmacyDetailModel>> getPharmaciesStream(bounds) async* {
     yield FirebasePharmacySearchRepository.defaultPharmacies;
   }
 
   @override
-  Stream<List<PharmacyInventoryItemModel>> getAllInventoriesStream() async* {
+  Stream<List<PharmacyInventoryItemModel>> getInventoryForPharmaciesStream(
+    List<String> pharmacyIds,
+  ) async* {
     final inventories =
         FirebasePharmacySearchRepository.generateMultiPharmacyInventory();
-    yield inventories.values.expand((items) => items).toList();
+    yield inventories.entries
+        .where((entry) => pharmacyIds.contains(entry.key))
+        .expand((entry) => entry.value)
+        .toList();
   }
 
   @override
-  Future<List<PharmacyDetailModel>> getPharmacies() async =>
-      FirebasePharmacySearchRepository.defaultPharmacies;
+  Future<PharmacyDetailModel?> getPharmacyById(String pharmacyId) async {
+    for (final pharmacy in FirebasePharmacySearchRepository.defaultPharmacies) {
+      if (pharmacy.id == pharmacyId) return pharmacy;
+    }
+    return null;
+  }
 
   @override
   Future<List<PharmacyInventoryItemModel>> getInventoryForPharmacy(
@@ -133,6 +161,7 @@ void main() {
     repository = FirebaseCustomerOrderRepository(
       customerIdOverride: 'test_customer_1',
       enableFirestoreSync: false,
+      orderService: _TestCustomerOrderService(),
       seedDemoData: true,
     );
     ordersCubit = CustomerOrdersCubit(
@@ -174,6 +203,7 @@ void main() {
     expect(order.customerId, 'test_customer_1');
     expect(order.pharmacyId, 'pharmacy_al_nour');
     expect(order.status, OrderStatus.pending);
+    expect(order.needsPharmacyConfirmation, isTrue);
     expect(order.rejectionReason, isNull);
     expect(order.deliveryFee, 15.0);
     expect(order.totalPrice, 105.0); // 90 items + 15 delivery
@@ -190,63 +220,89 @@ void main() {
     // Verify Firestore roundtrip via toMap / fromMap
     final serialized = order.toMap();
     expect(serialized[FirestoreFields.status], 'pending');
+    expect(serialized[FirestoreFields.needsPharmacyConfirmation], isTrue);
     expect(serialized[FirestoreFields.createdAt], isA<Timestamp>());
     final deserialized = OrderModel.fromMap(serialized, documentId: order.id);
     expect(deserialized.id, order.id);
+    expect(deserialized.needsPharmacyConfirmation, isTrue);
     expect(deserialized.items.first.subtotal, 90.0);
+
+    final pendingServerTimestamps = Map<String, dynamic>.from(serialized)
+      ..[FirestoreFields.createdAt] = null
+      ..[FirestoreFields.updatedAt] = null;
+    final pendingOrder = OrderModel.fromMap(
+      pendingServerTimestamps,
+      documentId: order.id,
+    );
+    expect(pendingOrder.createdAt, isA<DateTime>());
+    expect(pendingOrder.updatedAt, isA<DateTime>());
 
     // Verify El-Ezaby stayed in cart while Al-Nour was cleared
     expect(cartCubit.state.pharmacyGroups.length, 1);
-    expect(cartCubit.state.pharmacyGroups.first.pharmacyId, 'pharmacy_el_ezaby');
-  });
-
-  test('multi-pharmacy checkout creates one order per selected pharmacy', () async {
-    cartCubit.addToCart(panadol, pharmacyAlNour);
-    cartCubit.addToCart(congestal, pharmacyElEzaby);
-    cartCubit.selectAllPharmacies();
-
-    final createdOrders = await ordersCubit.placeOrdersFromCart(
-      cartCubit: cartCubit,
-      selectedGroups: cartCubit.state.pharmacyGroups,
-      deliveryFeePerPharmacy: 15.0,
-    );
-
-    expect(createdOrders.length, 2);
     expect(
-      createdOrders.map((o) => o.pharmacyId).toSet(),
-      {'pharmacy_al_nour', 'pharmacy_el_ezaby'},
-    );
-    expect(cartCubit.state.isEmpty, true);
-  });
-
-  test('cancelling pending order updates status to cancelled and filters work', () async {
-    cartCubit.addToCart(panadol, pharmacyAlNour);
-    final created = await ordersCubit.placeOrdersFromCart(
-      cartCubit: cartCubit,
-      selectedGroups: cartCubit.state.pharmacyGroups,
-    );
-    final orderId = created.first.id;
-
-    final ok = await ordersCubit.cancelOrder(orderId);
-    expect(ok, true);
-    await pumpEventQueue();
-
-    final updated = ordersCubit.state.orders.firstWhere((o) => o.id == orderId);
-    expect(updated.status, OrderStatus.cancelled);
-
-    ordersCubit.setFilter(OrderHistoryFilter.closed);
-    expect(
-      ordersCubit.state.filteredOrders.any((o) => o.id == orderId),
-      true,
+      cartCubit.state.pharmacyGroups.first.pharmacyId,
+      'pharmacy_el_ezaby',
     );
   });
+
+  test(
+    'multi-pharmacy checkout creates one order per selected pharmacy',
+    () async {
+      cartCubit.addToCart(panadol, pharmacyAlNour);
+      cartCubit.addToCart(congestal, pharmacyElEzaby);
+      cartCubit.selectAllPharmacies();
+
+      final createdOrders = await ordersCubit.placeOrdersFromCart(
+        cartCubit: cartCubit,
+        selectedGroups: cartCubit.state.pharmacyGroups,
+        deliveryFeePerPharmacy: 15.0,
+      );
+
+      expect(createdOrders.length, 2);
+      expect(createdOrders.map((o) => o.pharmacyId).toSet(), {
+        'pharmacy_al_nour',
+        'pharmacy_el_ezaby',
+      });
+      expect(cartCubit.state.isEmpty, true);
+    },
+  );
+
+  test(
+    'cancelling pending order updates status to cancelled and filters work',
+    () async {
+      cartCubit.addToCart(panadol, pharmacyAlNour);
+      final created = await ordersCubit.placeOrdersFromCart(
+        cartCubit: cartCubit,
+        selectedGroups: cartCubit.state.pharmacyGroups,
+      );
+      final orderId = created.first.id;
+
+      final ok = await ordersCubit.cancelOrder(orderId);
+      expect(ok, true);
+      await pumpEventQueue();
+
+      final updated = ordersCubit.state.orders.firstWhere(
+        (o) => o.id == orderId,
+      );
+      expect(updated.status, OrderStatus.cancelled);
+
+      ordersCubit.setFilter(OrderHistoryFilter.closed);
+      expect(
+        ordersCubit.state.filteredOrders.any((o) => o.id == orderId),
+        true,
+      );
+    },
+  );
 
   test('reorderToCart adds items back into CustomerCartCubit', () async {
     final completedOrder = ordersCubit.state.orders.firstWhere(
       (o) => o.status == OrderStatus.completed,
     );
 
-    final addedCount = await ordersCubit.reorderToCart(completedOrder, cartCubit);
+    final addedCount = await ordersCubit.reorderToCart(
+      completedOrder,
+      cartCubit,
+    );
     expect(addedCount, greaterThan(0));
     expect(cartCubit.state.isNotEmpty, true);
   });

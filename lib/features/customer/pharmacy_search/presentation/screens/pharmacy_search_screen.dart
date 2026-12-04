@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:depi_final_project/l10n/generated/app_localizations.dart';
 import 'package:depi_final_project/core/widgets/feedback/app_feedback.dart';
 import 'package:depi_final_project/features/customer/cart/logic/cubits/customer_cart_cubit.dart';
@@ -52,7 +55,6 @@ class PharmacySearchScreen extends StatelessWidget {
           repository: repo,
           medicineApiService: medicineApiService,
         );
-        cubit.loadData();
         if (initialQuery != null && initialQuery!.isNotEmpty) {
           cubit.updateSearchQuery(initialQuery!);
         }
@@ -117,7 +119,7 @@ class _PharmacySearchViewState extends State<_PharmacySearchView> {
 
     return Scaffold(
       backgroundColor: const Color(0xFFFAFCFC),
-      bottomNavigationBar: const CustomerBottomNavBar(currentIndex: 0),
+      bottomNavigationBar: const CustomerBottomNavBar(currentIndex: 1),
       body: SafeArea(
         child: BlocConsumer<PharmacySearchCubit, PharmacySearchState>(
           listener: (context, state) {
@@ -139,44 +141,9 @@ class _PharmacySearchViewState extends State<_PharmacySearchView> {
                   locationLabel: state.userLatitude == null
                       ? AppLocalizations.of(context)!.locationNotSet
                       : AppLocalizations.of(context)!.locationSummary(
-                          state.filters.allPharmacies
-                              ? AppLocalizations.of(context)!.allPharmacies
-                              : AppLocalizations.of(context)!.withinFiveKm,
+                          AppLocalizations.of(context)!.within15Km,
                         ),
-                  onChangeLocation: () async {
-                    final l10n = AppLocalizations.of(context)!;
-                    try {
-                      await context
-                          .read<PharmacySearchCubit>()
-                          .requestCurrentLocation();
-                      if (context.mounted) {
-                        AppFeedback.showSnackBar(
-                          context,
-                          l10n.locationUpdated,
-                          type: FeedbackType.information,
-                        );
-                      }
-                    } on LocationAccessException catch (error) {
-                      if (!context.mounted) return;
-                      final message = switch (error.code) {
-                        'disabled' => l10n.locationServicesDisabled,
-                        'denied' => l10n.locationPermissionDenied,
-                        _ => l10n.locationRequestFailed(error.toString()),
-                      };
-                      AppFeedback.showSnackBar(
-                        context,
-                        message,
-                        type: FeedbackType.error,
-                      );
-                    } on Exception catch (error) {
-                      if (!context.mounted) return;
-                      AppFeedback.showSnackBar(
-                        context,
-                        l10n.locationRequestFailed(error.toString()),
-                        type: FeedbackType.error,
-                      );
-                    }
-                  },
+                  onChangeLocation: () => _requestCurrentLocation(context),
                   isAuthenticated: authCubit?.isAuthenticated ?? false,
                   userName: authCubit?.currentUserName,
                   userEmail: authCubit?.currentEmail,
@@ -256,7 +223,45 @@ class _PharmacySearchViewState extends State<_PharmacySearchView> {
 
                 // Pharmacies List
                 Expanded(
-                  child: state.results.isEmpty
+                  child: state.userLatitude == null
+                      ? _LocationRequiredView(
+                          isLoading: state.isRequestingLocation,
+                          errorCode: state.locationErrorCode,
+                          errorMessage: state.errorMessage,
+                          onRetry: () =>
+                              unawaited(_requestCurrentLocation(context)),
+                          onOpenSettings: () => _openLocationSettings(
+                            context,
+                            state.locationErrorCode,
+                          ),
+                        )
+                      : state.status == PharmacySearchStatus.loading
+                      ? const Center(child: CircularProgressIndicator())
+                      : state.status == PharmacySearchStatus.error
+                      ? Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(24),
+                            child: Text(
+                              state.errorMessage ??
+                                  AppLocalizations.of(context)!
+                                      .pharmacyLoadFailed,
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
+                        )
+                      : state.results.isEmpty &&
+                            state.searchQuery.isEmpty &&
+                            state.filters.activeCount == 0
+                      ? Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(24),
+                            child: Text(
+                              AppLocalizations.of(context)!.noNearbyPharmacies,
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
+                        )
+                      : state.results.isEmpty
                       ? EmptySearchStateWidget(
                           query: state.searchQuery,
                           onReset: () {
@@ -294,6 +299,61 @@ class _PharmacySearchViewState extends State<_PharmacySearchView> {
         ),
       ),
     );
+  }
+
+  Future<void> _requestCurrentLocation(BuildContext context) async {
+    final l10n = AppLocalizations.of(context)!;
+    try {
+      await context.read<PharmacySearchCubit>().requestCurrentLocation();
+      if (context.mounted) {
+        AppFeedback.showSnackBar(
+          context,
+          l10n.locationUpdated,
+          type: FeedbackType.information,
+        );
+      }
+    } on LocationAccessException catch (error) {
+      if (!context.mounted) return;
+      final message = switch (error.code) {
+        'disabled' => l10n.locationServicesDisabled,
+        'denied' => l10n.locationPermissionDenied,
+        'permanentlyDenied' => l10n.locationPermissionPermanentlyDenied,
+        _ => l10n.locationRequestFailed(error.cause?.toString() ?? error.code),
+      };
+      AppFeedback.showSnackBar(context, message, type: FeedbackType.error);
+    } on Exception catch (error) {
+      if (!context.mounted) return;
+      AppFeedback.showSnackBar(
+        context,
+        l10n.locationRequestFailed(error.toString()),
+        type: FeedbackType.error,
+      );
+    }
+  }
+
+  Future<void> _openLocationSettings(
+    BuildContext context,
+    String? errorCode,
+  ) async {
+    try {
+      final opened = errorCode == 'disabled'
+          ? await Geolocator.openLocationSettings()
+          : await Geolocator.openAppSettings();
+      if (!opened && context.mounted) {
+        AppFeedback.showSnackBar(
+          context,
+          AppLocalizations.of(context)!.openSettingsFailed,
+          type: FeedbackType.error,
+        );
+      }
+    } on Exception catch (error) {
+      if (!context.mounted) return;
+      AppFeedback.showSnackBar(
+        context,
+        '${AppLocalizations.of(context)!.openSettingsFailed}: $error',
+        type: FeedbackType.error,
+      );
+    }
   }
 
   Widget _buildFastCategories(BuildContext context, PharmacySearchState state) {
@@ -477,6 +537,69 @@ class _PharmacySearchViewState extends State<_PharmacySearchView> {
           },
         );
       },
+    );
+  }
+}
+
+class _LocationRequiredView extends StatelessWidget {
+  final bool isLoading;
+  final String? errorCode;
+  final String? errorMessage;
+  final VoidCallback onRetry;
+  final VoidCallback onOpenSettings;
+
+  const _LocationRequiredView({
+    required this.isLoading,
+    required this.errorCode,
+    required this.errorMessage,
+    required this.onRetry,
+    required this.onOpenSettings,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final message = switch (errorCode) {
+      'disabled' => l10n.locationServicesDisabled,
+      'denied' => l10n.locationPermissionDenied,
+      'permanentlyDenied' => l10n.locationPermissionPermanentlyDenied,
+      'unavailable' => l10n.locationRequestFailed(errorMessage ?? ''),
+      _ => l10n.locationRequired,
+    };
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.location_searching_rounded,
+              size: 48,
+              color: Color(0xFF005C53),
+            ),
+            const SizedBox(height: 12),
+            Text(message, textAlign: TextAlign.center),
+            const SizedBox(height: 16),
+            if (isLoading)
+              const CircularProgressIndicator()
+            else ...[
+              FilledButton(
+                onPressed: onRetry,
+                child: Text(
+                  errorCode == null ? l10n.useMyLocation : l10n.retryLocation,
+                ),
+              ),
+              if (errorCode == 'disabled' ||
+                  errorCode == 'denied' ||
+                  errorCode == 'permanentlyDenied')
+                TextButton(
+                  onPressed: onOpenSettings,
+                  child: Text(l10n.openSettings),
+                ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }

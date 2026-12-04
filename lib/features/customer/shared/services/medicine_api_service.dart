@@ -22,8 +22,14 @@ class MedicineApiService {
   static const String firebaseJsonUrlFromEnvironment = String.fromEnvironment(
     'FIREBASE_DRUGS_JSON_URL',
   );
+  static final http.Client _sharedClient = http.Client();
+  static Future<List<Map<String, dynamic>>>? _sharedDatabaseRequest;
+  static Future<List<Map<String, dynamic>>>? _sharedFirebaseDatabaseRequest;
+  static Future<_OfficialPriceIndex>? _sharedOfficialPriceIndexRequest;
+  static _OfficialPriceIndex? _sharedOfficialPriceIndex;
 
   final http.Client _client;
+  final bool _usesSharedDatabase;
   final String? _firebaseJsonUrlOverride;
   Future<List<Map<String, dynamic>>>? _databaseRequest;
   Future<List<Map<String, dynamic>>>? _firebaseDatabaseRequest;
@@ -31,7 +37,8 @@ class MedicineApiService {
   Future<_OfficialPriceIndex>? _officialPriceIndexRequest;
 
   MedicineApiService({http.Client? client, String? firebaseJsonUrl})
-    : _client = client ?? http.Client(),
+    : _client = client ?? _sharedClient,
+      _usesSharedDatabase = client == null,
       _firebaseJsonUrlOverride = firebaseJsonUrl;
 
   Future<List<PharmacyInventoryItemModel>> searchMedicinesFromApi(
@@ -161,18 +168,43 @@ class MedicineApiService {
     return pricedItems;
   }
 
+  List<PharmacyInventoryItemModel> mergeInventoryAndCatalog({
+    required Iterable<PharmacyInventoryItemModel> inventory,
+    required Iterable<PharmacyInventoryItemModel> catalog,
+  }) {
+    final inventoryItems = inventory
+        .where((item) => item.stockVerified && item.pharmacyId.isNotEmpty)
+        .toList(growable: false);
+    final identities = inventoryItems.map(_medicineIdentity).toSet();
+    final merged = [...inventoryItems];
+    for (final item in catalog) {
+      if (item.stockVerified) continue;
+      final identity = _medicineIdentity(item);
+      if (identity.isNotEmpty && identities.add(identity)) {
+        merged.add(item);
+      }
+    }
+    return merged;
+  }
+
   Future<List<Map<String, dynamic>>> _loadFirebaseDatabase() async {
     final configuredUrl =
         (_firebaseJsonUrlOverride ?? firebaseJsonUrlFromEnvironment).trim();
     if (configuredUrl.isEmpty) return const [];
 
-    final request = _firebaseDatabaseRequest ??= _fetchFirebaseDatabase(
-      configuredUrl,
-    );
+    final request = _usesSharedDatabase
+        ? (_sharedFirebaseDatabaseRequest ??= _fetchFirebaseDatabase(
+            configuredUrl,
+          ))
+        : (_firebaseDatabaseRequest ??= _fetchFirebaseDatabase(configuredUrl));
     try {
       return await request;
     } on Exception catch (error) {
-      if (identical(_firebaseDatabaseRequest, request)) {
+      if (_usesSharedDatabase &&
+          identical(_sharedFirebaseDatabaseRequest, request)) {
+        _sharedFirebaseDatabaseRequest = null;
+      } else if (!_usesSharedDatabase &&
+          identical(_firebaseDatabaseRequest, request)) {
         _firebaseDatabaseRequest = null;
       }
       debugPrint(
@@ -239,11 +271,17 @@ class MedicineApiService {
   }
 
   Future<List<Map<String, dynamic>>> _loadDatabase() async {
-    final request = _databaseRequest ??= _fetchDatabase();
+    final request = _usesSharedDatabase
+        ? (_sharedDatabaseRequest ??= _fetchDatabase())
+        : (_databaseRequest ??= _fetchDatabase());
     try {
       return await request;
     } on Exception {
-      if (identical(_databaseRequest, request)) {
+      if (_usesSharedDatabase) {
+        if (identical(_sharedDatabaseRequest, request)) {
+          _sharedDatabaseRequest = null;
+        }
+      } else if (identical(_databaseRequest, request)) {
         _databaseRequest = null;
       }
       rethrow;
@@ -253,17 +291,31 @@ class MedicineApiService {
   Future<_OfficialPriceIndex> _getOfficialPriceIndex(
     List<Map<String, dynamic>> database,
   ) async {
-    final cached = _officialPriceIndex;
+    final cached = _usesSharedDatabase
+        ? _sharedOfficialPriceIndex
+        : _officialPriceIndex;
     if (cached != null) return cached;
 
-    final request = _officialPriceIndexRequest ??=
-        _OfficialPriceIndex.fromDatabase(database);
+    final request = _usesSharedDatabase
+        ? (_sharedOfficialPriceIndexRequest ??=
+              _OfficialPriceIndex.fromDatabase(database))
+        : (_officialPriceIndexRequest ??= _OfficialPriceIndex.fromDatabase(
+            database,
+          ));
     try {
       final index = await request;
-      _officialPriceIndex = index;
+      if (_usesSharedDatabase) {
+        _sharedOfficialPriceIndex = index;
+      } else {
+        _officialPriceIndex = index;
+      }
       return index;
     } finally {
-      if (identical(_officialPriceIndexRequest, request)) {
+      if (_usesSharedDatabase &&
+          identical(_sharedOfficialPriceIndexRequest, request)) {
+        _sharedOfficialPriceIndexRequest = null;
+      } else if (!_usesSharedDatabase &&
+          identical(_officialPriceIndexRequest, request)) {
         _officialPriceIndexRequest = null;
       }
     }
@@ -279,14 +331,104 @@ class MedicineApiService {
       );
     }
 
-    final decoded = jsonDecode(response.body);
-    if (decoded is! List) {
+    return _decodeDatabaseInChunks(response.body);
+  }
+
+  static Future<List<Map<String, dynamic>>> _decodeDatabaseInChunks(
+    String source,
+  ) async {
+    final arrayStart = source.indexOf('[');
+    if (arrayStart < 0 || source.substring(0, arrayStart).trim().isNotEmpty) {
       throw const FormatException('Medicine database must be a JSON array.');
     }
-    return decoded
-        .whereType<Map>()
-        .map((entry) => Map<String, dynamic>.from(entry))
-        .toList(growable: false);
+
+    final records = <Map<String, dynamic>>[];
+    var chunkStart = arrayStart + 1;
+    var chunkItems = 0;
+    var hasValueInChunk = false;
+    var nestingDepth = 0;
+    var inString = false;
+    var escaped = false;
+    var arrayEnded = false;
+
+    Future<void> appendChunk(int end) async {
+      if (end <= chunkStart) return;
+      final decoded = jsonDecode('[${source.substring(chunkStart, end)}]');
+      if (decoded is! List) {
+        throw const FormatException('Medicine database must be a JSON array.');
+      }
+      for (final entry in decoded) {
+        if (entry is Map) {
+          records.add(Map<String, dynamic>.from(entry));
+        }
+      }
+      chunkItems = 0;
+      await _yieldToWeb(records.length);
+    }
+
+    for (var index = arrayStart + 1; index < source.length; index++) {
+      final codeUnit = source.codeUnitAt(index);
+      if (inString) {
+        if (escaped) {
+          escaped = false;
+        } else if (codeUnit == 0x5C) {
+          escaped = true;
+        } else if (codeUnit == 0x22) {
+          inString = false;
+        }
+        continue;
+      }
+
+      if (codeUnit == 0x22) {
+        if (nestingDepth == 0) hasValueInChunk = true;
+        inString = true;
+      } else if (codeUnit == 0x7B || codeUnit == 0x5B) {
+        if (nestingDepth == 0) hasValueInChunk = true;
+        nestingDepth++;
+      } else if (codeUnit == 0x7D) {
+        nestingDepth--;
+      } else if (codeUnit == 0x5D) {
+        if (nestingDepth == 0) {
+          if (chunkItems > 0 && !hasValueInChunk) {
+            throw const FormatException(
+              'Medicine database contains an empty array item.',
+            );
+          }
+          await appendChunk(index);
+          if (source.substring(index + 1).trim().isNotEmpty) {
+            throw const FormatException(
+              'Unexpected data after medicine database array.',
+            );
+          }
+          arrayEnded = true;
+          break;
+        }
+        nestingDepth--;
+      } else if (codeUnit == 0x2C && nestingDepth == 0) {
+        if (!hasValueInChunk) {
+          throw const FormatException(
+            'Medicine database contains an empty array item.',
+          );
+        }
+        chunkItems++;
+        hasValueInChunk = false;
+        if (chunkItems >= 128) {
+          await appendChunk(index);
+          chunkStart = index + 1;
+        }
+      } else if (nestingDepth == 0 &&
+          codeUnit != 0x20 &&
+          codeUnit != 0x09 &&
+          codeUnit != 0x0A &&
+          codeUnit != 0x0D) {
+        hasValueInChunk = true;
+      }
+    }
+
+    if (!arrayEnded || inString || nestingDepth != 0) {
+      throw const FormatException('Medicine database contains invalid JSON.');
+    }
+    return records;
   }
 
   static String _readText(Map<String, dynamic> entry, String key) =>

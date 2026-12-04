@@ -16,30 +16,14 @@ For help getting started with Flutter development, view the
 [online documentation](https://docs.flutter.dev/), which offers tutorials,
 samples, guidance on mobile development, and a full API reference.
 
-## Paymob checkout setup
+## Checkout, returns, and pharmacy reviews
 
-Paymob private keys are used only by Firebase Cloud Functions; never add them
-to Flutter source or commit them. Configure the backend secrets locally:
-
-```powershell
-firebase functions:secrets:set PAYMOB_SECRET_KEY
-firebase functions:secrets:set PAYMOB_HMAC_SECRET
-firebase deploy --only functions,firestore:rules
-```
-
-During deployment, provide the non-secret `PAYMOB_PUBLIC_KEY` parameter when
-Firebase prompts for it. The functions use Integration ID `6086649` for cards
-and `6090063` for Paymob wallets (including Vodafone Cash). Set the Paymob
-transaction-notification webhook to the deployed `paymobWebhook` function URL.
-Deploying Cloud Functions requires the Firebase Blaze plan.
-
-Rotate any Paymob secret that was previously placed in client-side source. A
-checkout is not considered paid until the signed Paymob webhook confirms it.
-
-Medicine prices are refreshed from the Egyptian drug database in the app and
-revalidated by the checkout function. That database does not provide pharmacy
-stock: checkout is intentionally rejected unless every item also has a
-matching, available document in Firestore `inventory`.
+Checkout uses cash on delivery. Orders are created by the trusted
+`createCashOnDeliveryOrders` Cloud Function, which validates current medicine
+prices and Firestore inventory. The app also uses callable functions for
+manual return requests and reviews tied to completed orders. Deploy Cloud
+Functions and Firestore rules/indexes through your normal reviewed Firebase
+release process; deployment is not performed automatically by the app.
 
 ## Medicine catalog configuration
 

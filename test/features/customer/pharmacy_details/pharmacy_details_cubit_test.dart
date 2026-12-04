@@ -7,7 +7,6 @@ import 'package:http/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/data/models/pharmacy_detail_model.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/data/models/pharmacy_inventory_item_model.dart';
-import 'package:depi_final_project/features/customer/pharmacy_details/data/repositories/firebase_pharmacy_details_repository.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/data/repositories/pharmacy_details_repository.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/logic/cubits/pharmacy_details_cubit.dart';
 import 'package:depi_final_project/features/customer/pharmacy_details/logic/cubits/pharmacy_details_state.dart';
@@ -25,15 +24,12 @@ class MockPharmacyDetailsRepository implements PharmacyDetailsRepository {
     name: 'صيدلية النور',
     address: 'شارع النصر، أمام مستشفى المعادي، عمارة 24',
     rating: 4.8,
+    reviewCount: 5,
     distanceKm: 1.2,
     isOpen: true,
     isVerified: true,
     deliveryTime: '20-30 دقيقة',
-    paymentMethods: const [
-      'إكسترا باي InstaPay',
-      'فودافون كاش',
-      'دفع عند الاستلام',
-    ],
+    paymentMethods: const ['دفع عند الاستلام'],
     createdAt: DateTime.now(),
     updatedAt: DateTime.now(),
   );
@@ -47,7 +43,7 @@ class MockPharmacyDetailsRepository implements PharmacyDetailsRepository {
     if (pharmacyId == 'pharmacy_al_nour') {
       yield testPharmacy;
     } else {
-      yield FirebasePharmacyDetailsRepository.getPharmacyById(pharmacyId);
+      throw StateError('Pharmacy $pharmacyId was not found.');
     }
     yield* _pharmacyController.stream;
   }
@@ -87,8 +83,8 @@ void main() {
   });
 
   test('initial state is correct', () {
-    expect(cubit.state.status, PharmacyDetailsStatus.loaded);
-    expect(cubit.state.pharmacy?.name, 'صيدلية النور');
+    expect(cubit.state.status, PharmacyDetailsStatus.initial);
+    expect(cubit.state.pharmacy, isNull);
     expect(cubit.state.cartTotal, 0.0);
     expect(cubit.state.cartItemCount, 0);
   });
@@ -145,10 +141,83 @@ void main() {
     expect(cubit.state.filteredItems.first.name, 'Panadol Extra');
 
     // Select 'جميع الأدوية'
-    cubit.selectCategory('جميع الأدوية (120)');
+    cubit.selectCategory('جميع الأدوية');
     expect(cubit.state.selectedCategory, 'جميع الأدوية');
-    expect(cubit.state.filteredItems.length, cubit.state.allItems.length);
+    expect(cubit.state.categories.first, 'جميع الأدوية');
+    expect(
+      cubit.state.categories.any((category) => category.contains('(')),
+      isFalse,
+    );
+    expect(
+      cubit.state.filteredItems.every(
+        (item) => item.quantity > 0 && item.availableQuantity > 0,
+      ),
+      true,
+    );
+    expect(
+      cubit.state.filteredItems.length,
+      lessThan(cubit.state.allItems.length),
+    );
   });
+
+  test(
+    'pharmacy details only show inventory with positive available stock',
+    () async {
+      final template = repository.testInventory.first;
+      repository.testInventory
+        ..clear()
+        ..add(
+          template.copyWith(
+            id: 'available',
+            quantity: 5,
+            reservedQuantity: 0,
+            isAvailable: true,
+          ),
+        )
+        ..add(
+          template.copyWith(
+            id: 'zero-stock',
+            quantity: 0,
+            reservedQuantity: 0,
+            isAvailable: true,
+          ),
+        )
+        ..add(
+          template.copyWith(
+            id: 'negative-stock',
+            quantity: -1,
+            reservedQuantity: 0,
+            isAvailable: true,
+          ),
+        )
+        ..add(
+          template.copyWith(
+            id: 'reserved-stock',
+            quantity: 2,
+            reservedQuantity: 2,
+            isAvailable: true,
+          ),
+        )
+        ..add(
+          template.copyWith(
+            id: 'invalid-reservation',
+            quantity: 5,
+            reservedQuantity: -1,
+            isAvailable: true,
+          ),
+        );
+
+      cubit.loadPharmacyDetails('pharmacy_al_nour');
+      await pumpEventQueue();
+
+      final visibleIds = cubit.state.filteredItems.map((item) => item.id);
+      expect(visibleIds, contains('available'));
+      expect(visibleIds, isNot(contains('zero-stock')));
+      expect(visibleIds, isNot(contains('negative-stock')));
+      expect(visibleIds, isNot(contains('reserved-stock')));
+      expect(visibleIds, isNot(contains('invalid-reservation')));
+    },
+  );
 
   test(
     'searching medicines filters by name, generic name, and description',
@@ -180,7 +249,12 @@ void main() {
       // Clear search restores full inventory
       cubit.clearSearch();
       expect(cubit.state.searchQuery, '');
-      expect(cubit.state.filteredItems.length, cubit.state.allItems.length);
+      expect(
+        cubit.state.filteredItems.every(
+          (item) => item.quantity > 0 && item.availableQuantity > 0,
+        ),
+        true,
+      );
     },
   );
 

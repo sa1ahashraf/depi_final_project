@@ -17,8 +17,6 @@
   "cartTitle": "Shopping cart and checkout",
   "paymentMethod": "Payment method",
   "cashOnDelivery": "Cash on delivery",
-  "cardPaymob": "Bank card (Paymob)",
-  "walletPaymob": "Mobile wallet (Paymob / Vodafone Cash)",
   "invoiceSummary": "Order summary",
   "medicineSubtotal": "Selected medicines",
   "deliveryFee": "Delivery fee",
@@ -79,13 +77,33 @@
       "radius": {}
     }
   },
-  "locationUpdated": "Location updated; pharmacies are sorted by distance",
+  "locationUpdated": "Location updated; showing pharmacies within 15 km",
   "useMyLocation": "Use my current location",
   "locationServicesDisabled": "Location services are disabled",
   "locationPermissionDenied": "Location permission was denied",
+  "locationPermissionPermanentlyDenied": "Location permission is permanently denied. Open settings to allow it.",
+  "locationRequired": "Allow location access to see nearby pharmacies.",
+  "retryLocation": "Try again",
+  "openSettings": "Open settings",
+  "openSettingsFailed": "Could not open location settings",
+  "noNearbyPharmacies": "No pharmacies with valid locations were found within 15 km.",
+  "pharmacyLoadFailed": "Could not load nearby pharmacies",
   "locationRequestFailed": "Could not determine your location: {error}",
-  "withinFiveKm": "Within 5 km",
-  "allPharmacies": "All Pharmacies",
+  "within15Km": "Within 15 km",
+  "reviewsTitle": "Customer reviews",
+  "noReviews": "No reviews yet",
+  "reviewsLoadFailed": "Could not load reviews: {error}",
+  "@reviewsLoadFailed": {
+    "placeholders": {
+      "error": {}
+    }
+  },
+  "ratePharmacy": "Rate pharmacy",
+  "reviewCommentHint": "Your experience (optional)",
+  "submitReview": "Submit review",
+  "reviewSubmitted": "Thank you. Your review was submitted.",
+  "reviewAlreadySubmitted": "You already reviewed this order.",
+  "manualReturnSubmitted": "Your return request was sent for manual review.",
   "searchMedicineHint": "Search medicines (e.g. Panadol or paracetamol)...",
   "filterResults": "Filter results",
   "nearest": "Nearest to you",
@@ -115,8 +133,6 @@
   "verifiedPharmaciesHint": "Show licensed and verified pharmacies",
   "fastDeliveryOnly": "Fast delivery (under 30 minutes)",
   "fastDeliveryHint": "Show nearby pharmacies with faster delivery",
-  "digitalPaymentOnly": "Digital payment (InstaPay / Vodafone Cash)",
-  "digitalPaymentHint": "Show pharmacies accepting digital payments",
   "distanceFilter": "Distance",
   "medicineFilters": "Medicine and stock filters",
   "inStockOnly": "In-stock medicines only",
@@ -169,5 +185,47 @@
         "type": "int"
       }
     }
-  }
+  },
+  "homeTab": "Home",
+  "conversationsTab": "Conversations",
+  "profileTitle": "My profile",
+  "profileSubtitle": "Manage your details, orders, and security",
+  "previousOrders": "Previous orders",
+  "viewAllOrders": "View all",
+  "noPreviousOrders": "No previous orders",
+  "ordersLoading": "Loading orders...",
+  "ordersLoadFailed": "Could not load orders",
+  "retry": "Retry",
+  "accountSecurity": "Account and security settings",
+  "securitySubtitle": "Update your phone and manage account security",
+  "editProfile": "Edit profile",
+  "saveChanges": "Save changes",
+  "profileFullName": "Full name",
+  "phoneNumber": "Phone number",
+  "emailAddress": "Email address",
+  "emailVerified": "Verified",
+  "memberSince": "Member since {date}",
+  "@memberSince": {
+    "placeholders": {
+      "date": {}
+    }
+  },
+  "changePassword": "Change password",
+  "currentPassword": "Current password",
+  "newPassword": "New password",
+  "confirmNewPassword": "Confirm new password",
+  "passwordMismatch": "Passwords do not match",
+  "passwordTooShort": "Password must be at least 6 characters",
+  "profileSaved": "Your profile was saved",
+  "passwordChanged": "Your password was changed",
+  "nameRequired": "Enter your full name",
+  "phoneInvalid": "Enter a valid phone number",
+  "profileMissing": "Your saved profile could not be found",
+  "passwordProviderUnavailable": "Password changes are unavailable for this account",
+  "invalidCurrentPassword": "The current password is incorrect",
+  "reauthenticationRequired": "Please sign in again before changing your password",
+  "weakPassword": "Choose a stronger password",
+  "profileNetworkError": "Could not connect. Check your internet connection and try again",
+  "profileGenericError": "The operation could not be completed. Please try again",
+  "profileLoadFailed": "Could not load account details"
 }

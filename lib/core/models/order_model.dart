@@ -13,6 +13,8 @@ class OrderModel {
   final double deliveryFee;
   final Map<String, dynamic> deliveryAddress;
   final OrderStatus status;
+  final String pharmacyName;
+  final bool needsPharmacyConfirmation;
   final String? rejectionReason;
   final String paymentMethod;
   final String paymentStatus;
@@ -30,6 +32,8 @@ class OrderModel {
     required this.deliveryFee,
     required this.deliveryAddress,
     required this.status,
+    this.pharmacyName = '',
+    this.needsPharmacyConfirmation = false,
     this.rejectionReason,
     this.paymentMethod = 'cash_on_delivery',
     this.paymentStatus = 'unpaid',
@@ -46,9 +50,9 @@ class OrderModel {
   String get paymentMethodLabel {
     switch (paymentMethod) {
       case 'paymob_card':
-        return 'بطاقة بنكية (Paymob)';
+        return 'بطاقة بنكية';
       case 'paymob_wallet':
-        return 'محفظة إلكترونية (Paymob)';
+        return 'محفظة إلكترونية';
       case 'instapay':
         return 'إكسترا باي InstaPay';
       case 'vodafone_cash':
@@ -63,6 +67,9 @@ class OrderModel {
     required String documentId,
   }) {
     final rawPaidAt = map[FirestoreFields.paidAt];
+    final createdAt = _dateTimeFromFirestore(map[FirestoreFields.createdAt]);
+    final updatedAt = _dateTimeFromFirestore(map[FirestoreFields.updatedAt]);
+    final timestampFallback = createdAt ?? updatedAt ?? DateTime.now();
     return OrderModel(
       id: documentId,
       customerId: map[FirestoreFields.customerId] as String,
@@ -81,6 +88,9 @@ class OrderModel {
       status: OrderStatus.values.firstWhere(
         (e) => e.value == map[FirestoreFields.status],
       ),
+      pharmacyName: map['pharmacyName'] as String? ?? '',
+      needsPharmacyConfirmation:
+          map[FirestoreFields.needsPharmacyConfirmation] as bool? ?? false,
       rejectionReason: map[FirestoreFields.rejectionReason] as String?,
       paymentMethod:
           map[FirestoreFields.paymentMethod] as String? ?? 'cash_on_delivery',
@@ -88,9 +98,38 @@ class OrderModel {
       paymentTransactionId:
           map[FirestoreFields.paymentTransactionId] as String?,
       paidAt: rawPaidAt is Timestamp ? rawPaidAt.toDate() : null,
-      createdAt: (map[FirestoreFields.createdAt] as Timestamp).toDate(),
-      updatedAt: (map[FirestoreFields.updatedAt] as Timestamp).toDate(),
+      createdAt: createdAt ?? timestampFallback,
+      updatedAt: updatedAt ?? createdAt ?? timestampFallback,
     );
+  }
+
+  OrderModel copyWith({String? pharmacyName}) {
+    return OrderModel(
+      id: id,
+      customerId: customerId,
+      pharmacyId: pharmacyId,
+      items: items,
+      totalPrice: totalPrice,
+      deliveryFee: deliveryFee,
+      deliveryAddress: deliveryAddress,
+      status: status,
+      pharmacyName: pharmacyName ?? this.pharmacyName,
+      needsPharmacyConfirmation: needsPharmacyConfirmation,
+      rejectionReason: rejectionReason,
+      paymentMethod: paymentMethod,
+      paymentStatus: paymentStatus,
+      paymentTransactionId: paymentTransactionId,
+      paidAt: paidAt,
+      createdAt: createdAt,
+      updatedAt: updatedAt,
+    );
+  }
+
+  static DateTime? _dateTimeFromFirestore(Object? value) {
+    if (value == null) return null;
+    if (value is Timestamp) return value.toDate();
+    if (value is DateTime) return value;
+    throw FormatException('Order timestamp has an invalid value: $value');
   }
 
   Map<String, dynamic> toMap() {
@@ -102,12 +141,14 @@ class OrderModel {
       FirestoreFields.deliveryFee: deliveryFee,
       FirestoreFields.deliveryAddress: deliveryAddress,
       FirestoreFields.status: status.value,
+      FirestoreFields.needsPharmacyConfirmation: needsPharmacyConfirmation,
       FirestoreFields.rejectionReason: rejectionReason,
       FirestoreFields.paymentMethod: paymentMethod,
       FirestoreFields.paymentStatus: paymentStatus,
       FirestoreFields.paymentTransactionId: paymentTransactionId,
-      FirestoreFields.paidAt:
-          paidAt != null ? Timestamp.fromDate(paidAt!) : null,
+      FirestoreFields.paidAt: paidAt != null
+          ? Timestamp.fromDate(paidAt!)
+          : null,
       FirestoreFields.createdAt: Timestamp.fromDate(createdAt),
       FirestoreFields.updatedAt: Timestamp.fromDate(updatedAt),
     };

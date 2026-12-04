@@ -23,15 +23,262 @@ service cloud.firestore {
           addressData.get('uid', '') == request.auth.uid);
     }
 
+    function isChatParticipant(chatData) {
+      return isSignedIn() &&
+        (chatData.get('customerId', '') == request.auth.uid ||
+          chatData.get('pharmacyId', '') == request.auth.uid);
+    }
+
+    function isApprovedActiveChatPharmacy(pharmacyId) {
+      let pharmacyPath =
+        /databases/$(database)/documents/pharmacies/$(pharmacyId);
+      return exists(pharmacyPath) &&
+        get(pharmacyPath).data.get('ownerId', '') == pharmacyId &&
+        get(pharmacyPath).data.get('approvalStatus', '') == 'approved' &&
+        get(pharmacyPath).data.get('isActive', false) == true;
+    }
+
+    function validChatCreation() {
+      let data = request.resource.data;
+      let customerPath =
+        /databases/$(database)/documents/users/$(request.auth.uid);
+      let pharmacyPath =
+        /databases/$(database)/documents/pharmacies/$(data.pharmacyId);
+      return isSignedIn() &&
+        data.keys().hasOnly([
+          'customerId', 'pharmacyId', 'customerName', 'pharmacyName',
+          'customerPhotoUrl', 'pharmacyPhotoUrl', 'customerPhone',
+          'pharmacyPhone', 'lastMessage', 'lastMessageAt', 'lastMessageId',
+          'customerUnreadCount', 'pharmacyUnreadCount', 'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasAll([
+          'customerId', 'pharmacyId', 'customerName', 'pharmacyName',
+          'customerPhotoUrl', 'pharmacyPhotoUrl', 'customerPhone',
+          'pharmacyPhone', 'lastMessage', 'lastMessageAt', 'lastMessageId',
+          'customerUnreadCount', 'pharmacyUnreadCount', 'createdAt',
+          'updatedAt'
+        ]) &&
+        data.pharmacyId is string &&
+        data.pharmacyId.size() > 0 &&
+        exists(customerPath) &&
+        get(customerPath).data.get('role', '') == 'customer' &&
+        get(customerPath).data.get('isActive', false) == true &&
+        data.customerId == request.auth.uid &&
+        isApprovedActiveChatPharmacy(data.pharmacyId) &&
+        data.customerName == get(customerPath).data.get('name', '') &&
+        data.customerPhotoUrl ==
+          get(customerPath).data.get('photoUrl', null) &&
+        data.customerPhone == get(customerPath).data.get('phone', '') &&
+        data.pharmacyName == get(pharmacyPath).data.get('name', '') &&
+        data.pharmacyPhotoUrl ==
+          get(pharmacyPath).data.get('imageUrl', null) &&
+        data.pharmacyPhone == get(pharmacyPath).data.get('phone', '') &&
+        data.lastMessage == '' &&
+        data.lastMessageAt == null &&
+        data.lastMessageId == null &&
+        data.customerUnreadCount == 0 &&
+        data.pharmacyUnreadCount == 0 &&
+        data.createdAt == request.time &&
+        data.updatedAt == request.time;
+    }
+
+    function canUpdateChat() {
+      let data = request.resource.data;
+      let oldData = resource.data;
+      let changedKeys = data.diff(oldData).affectedKeys();
+      let commonKeys = [
+        'lastMessage', 'lastMessageAt', 'lastMessageId', 'updatedAt',
+        'customerUnreadCount', 'pharmacyUnreadCount'
+      ];
+      return isChatParticipant(oldData) &&
+        changedKeys.hasOnly(commonKeys) &&
+        (
+          (request.auth.uid == oldData.customerId &&
+            data.customerUnreadCount == oldData.customerUnreadCount &&
+            data.pharmacyUnreadCount == oldData.pharmacyUnreadCount + 1 &&
+            data.lastMessage is string &&
+            data.lastMessage.size() > 0 &&
+            data.lastMessage.size() <= 2000 &&
+            data.lastMessageAt == request.time &&
+            data.lastMessageId is string &&
+            data.updatedAt == request.time) ||
+          (request.auth.uid == oldData.pharmacyId &&
+            data.pharmacyUnreadCount == oldData.pharmacyUnreadCount &&
+            data.customerUnreadCount == oldData.customerUnreadCount + 1 &&
+            data.lastMessage is string &&
+            data.lastMessage.size() > 0 &&
+            data.lastMessage.size() <= 2000 &&
+            data.lastMessageAt == request.time &&
+            data.lastMessageId is string &&
+            data.updatedAt == request.time) ||
+          (request.auth.uid == oldData.customerId &&
+            changedKeys.hasOnly(['customerUnreadCount']) &&
+            data.customerUnreadCount == 0) ||
+          (request.auth.uid == oldData.pharmacyId &&
+            changedKeys.hasOnly(['pharmacyUnreadCount']) &&
+            data.pharmacyUnreadCount == 0)
+        );
+    }
+
+    function canCreateChatMessage(chatId) {
+      let chatPath =
+        /databases/$(database)/documents/chats/$(chatId);
+      let chatData = get(chatPath).data;
+      let data = request.resource.data;
+      return isSignedIn() &&
+        exists(chatPath) &&
+        isChatParticipant(chatData) &&
+        data.keys().hasOnly([
+          'senderId', 'senderRole', 'text', 'createdAt', 'isRead'
+        ]) &&
+        data.keys().hasAll([
+          'senderId', 'senderRole', 'text', 'createdAt', 'isRead'
+        ]) &&
+        data.senderId == request.auth.uid &&
+        ((chatData.customerId == request.auth.uid &&
+            data.senderRole == 'customer') ||
+          (chatData.pharmacyId == request.auth.uid &&
+            data.senderRole == 'pharmacy')) &&
+        data.text is string &&
+        data.text.size() > 0 &&
+        data.text.size() <= 2000 &&
+        data.createdAt == request.time &&
+        data.isRead == false;
+    }
+
+    function canMarkChatMessageRead(chatId) {
+      let chatPath =
+        /databases/$(database)/documents/chats/$(chatId);
+      return isSignedIn() &&
+        exists(chatPath) &&
+        isChatParticipant(get(chatPath).data) &&
+        resource.data.senderId != request.auth.uid &&
+        request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['isRead']) &&
+        request.resource.data.isRead == true;
+    }
+
+    function isActivePharmacy(pharmacyId) {
+      let pharmacyPath =
+        /databases/$(database)/documents/pharmacies/$(pharmacyId);
+      return exists(pharmacyPath) &&
+        get(pharmacyPath).data.get('isActive', false) == true;
+    }
+
+    function validOrderDeliveryAddress(addressData) {
+      return addressData is map &&
+        addressData.keys().hasOnly([
+          'label', 'address', 'phone', 'latitude', 'longitude'
+        ]) &&
+        addressData.keys().hasAll(['label', 'address', 'phone']) &&
+        addressData.label is string &&
+        addressData.label.size() <= 80 &&
+        addressData.address is string &&
+        addressData.address.size() > 0 &&
+        addressData.address.size() <= 500 &&
+        addressData.phone is string &&
+        addressData.phone.size() > 0 &&
+        addressData.phone.size() <= 30 &&
+        (addressData.get('latitude', null) == null ||
+          (addressData.latitude is number &&
+            addressData.latitude >= -90 &&
+            addressData.latitude <= 90)) &&
+        (addressData.get('longitude', null) == null ||
+          (addressData.longitude is number &&
+            addressData.longitude >= -180 &&
+            addressData.longitude <= 180));
+    }
+
+    function validCustomerOrderRequest() {
+      let data = request.resource.data;
+      return data.keys().hasOnly([
+          'customerId', 'pharmacyId', 'items', 'totalPrice', 'deliveryFee',
+          'deliveryAddress', 'status', 'needsPharmacyConfirmation',
+          'rejectionReason', 'paymentMethod', 'paymentStatus',
+          'paymentTransactionId', 'paidAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasAll([
+          'customerId', 'pharmacyId', 'items', 'totalPrice', 'deliveryFee',
+          'deliveryAddress', 'status', 'needsPharmacyConfirmation',
+          'rejectionReason', 'paymentMethod', 'paymentStatus',
+          'paymentTransactionId', 'paidAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.customerId == request.auth.uid &&
+        data.pharmacyId is string &&
+        data.pharmacyId.size() > 0 &&
+        data.pharmacyId.size() <= 150 &&
+        isActivePharmacy(data.pharmacyId) &&
+        data.items is list &&
+        data.items.size() > 0 &&
+        data.items.size() <= 50 &&
+        data.totalPrice is number &&
+        data.totalPrice > 0 &&
+        data.totalPrice <= 1000000 &&
+        data.deliveryFee is number &&
+        data.deliveryFee >= 0 &&
+        data.deliveryFee <= 1000 &&
+        validOrderDeliveryAddress(data.deliveryAddress) &&
+        data.status == 'pending' &&
+        data.needsPharmacyConfirmation == true &&
+        data.rejectionReason == null &&
+        data.paymentMethod == 'cash_on_delivery' &&
+        data.paymentStatus == 'unpaid' &&
+        data.paymentTransactionId == null &&
+        data.paidAt == null &&
+        data.createdAt == request.time &&
+        data.updatedAt == request.time;
+    }
+
     function paymentFieldsUnchanged() {
       return request.resource.data.get('paymentMethod', '') ==
           resource.data.get('paymentMethod', '') &&
         request.resource.data.get('paymentStatus', '') ==
           resource.data.get('paymentStatus', '') &&
         request.resource.data.get('paymentTransactionId', '') ==
-          resource.data.get('paymentTransactionId', '') &&
-        request.resource.data.get('totalPrice', -1) ==
-          resource.data.get('totalPrice', -1);
+          resource.data.get('paymentTransactionId', '');
+    }
+
+    function canCustomerCancelOrder() {
+      return resource.data.customerId == request.auth.uid &&
+        resource.data.status == 'pending' &&
+        request.resource.data.status == 'cancelled' &&
+        request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['status', 'updatedAt']) &&
+        request.resource.data.get('needsPharmacyConfirmation', false) ==
+          resource.data.get('needsPharmacyConfirmation', false);
+    }
+
+    function canPharmacyUpdateOrder() {
+      let data = request.resource.data;
+      let changedKeys = data.diff(resource.data).affectedKeys();
+      return ownsPharmacy(resource.data.pharmacyId) &&
+        data.status in [
+          'accepted', 'rejected', 'preparing', 'ready', 'completed'
+        ] &&
+        changedKeys.hasOnly([
+          'status', 'updatedAt', 'rejectionReason', 'items', 'totalPrice',
+          'deliveryFee', 'needsPharmacyConfirmation'
+        ]) &&
+        (data.status == 'accepted'
+          ? resource.data.status == 'pending' &&
+            data.get('needsPharmacyConfirmation', false) == false &&
+            data.items is list &&
+            data.items.size() > 0 &&
+            data.items.size() <= 50 &&
+            data.totalPrice is number &&
+            data.totalPrice > 0 &&
+            data.totalPrice <= 1000000 &&
+            data.deliveryFee is number &&
+            data.deliveryFee >= 0 &&
+            data.deliveryFee <= 1000
+          : data.get('needsPharmacyConfirmation', false) ==
+              resource.data.get('needsPharmacyConfirmation', false) &&
+            data.items == resource.data.items &&
+            data.totalPrice == resource.data.totalPrice &&
+            data.deliveryFee == resource.data.deliveryFee &&
+            (data.status == 'rejected' ||
+              data.get('needsPharmacyConfirmation', false) == false));
     }
 
     match /users/{userId} {
@@ -50,35 +297,56 @@ service cloud.firestore {
         request.resource.data.userId == request.auth.uid;
     }
 
-    match /paymentSessions/{sessionId} {
-      allow read: if isSignedIn() &&
-        resource.data.customerId == request.auth.uid;
-      allow write: if false;
-    }
-
     match /orders/{orderId} {
       allow read: if isSignedIn() &&
         (resource.data.customerId == request.auth.uid ||
           ownsPharmacy(resource.data.pharmacyId));
-      allow create: if false;
+      allow create: if isSignedIn() && validCustomerOrderRequest();
       allow update: if isSignedIn() &&
         paymentFieldsUnchanged() &&
-        request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(['status', 'updatedAt', 'rejectionReason']) &&
-        (
-          (resource.data.customerId == request.auth.uid &&
-            resource.data.status == 'pending' &&
-            request.resource.data.status == 'cancelled') ||
-          (ownsPharmacy(resource.data.pharmacyId) &&
-            request.resource.data.status in [
-              'accepted', 'rejected', 'preparing', 'ready', 'completed'
-            ])
+        (canCustomerCancelOrder() || canPharmacyUpdateOrder());
+    }
+
+    match /chats/{chatId} {
+      allow get: if isSignedIn() &&
+        (!exists(/databases/$(database)/documents/chats/$(chatId)) ||
+          isChatParticipant(resource.data));
+      allow list: if isChatParticipant(resource.data);
+      allow create: if validChatCreation();
+      allow update: if canUpdateChat();
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        allow read: if isChatParticipant(
+          get(/databases/$(database)/documents/chats/$(chatId)).data
         );
+        allow create: if canCreateChatMessage(chatId);
+        allow update: if canMarkChatMessageRead(chatId);
+        allow delete: if false;
+      }
     }
 
     match /pharmacies/{pharmacyId} {
       allow read: if isSignedIn();
-      allow create, update: if isOwner(pharmacyId);
+      allow create: if isOwner(pharmacyId) &&
+        !request.resource.data.keys().hasAny([
+          'rating', 'ratingAverage', 'ratingCount', 'ratingTotal'
+        ]);
+      allow update: if isOwner(pharmacyId) &&
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+          'rating', 'ratingAverage', 'ratingCount', 'ratingTotal'
+        ]);
+
+      match /reviews/{reviewId} {
+        allow read: if isSignedIn();
+        allow write: if false;
+      }
+    }
+
+    match /returnRequests/{requestId} {
+      allow read: if isSignedIn() &&
+        resource.data.customerId == request.auth.uid;
+      allow write: if false;
     }
 
     match /inventory/{itemId} {

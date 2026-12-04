@@ -61,12 +61,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get cashOnDelivery => 'دفع عند الاستلام';
 
   @override
-  String get cardPaymob => 'بطاقة بنكية (Paymob)';
-
-  @override
-  String get walletPaymob => 'محفظة إلكترونية (Paymob / Vodafone Cash)';
-
-  @override
   String get invoiceSummary => 'ملخص الفاتورة';
 
   @override
@@ -198,7 +192,7 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get locationUpdated => 'تم تحديث موقعك وترتيب الصيدليات حسب القرب';
+  String get locationUpdated => 'تم تحديث موقعك، وتُعرض الصيدليات ضمن 15 كم';
 
   @override
   String get useMyLocation => 'استخدم موقعي الحالي';
@@ -210,15 +204,64 @@ class AppLocalizationsAr extends AppLocalizations {
   String get locationPermissionDenied => 'لم يتم السماح بالوصول إلى موقعك';
 
   @override
+  String get locationPermissionPermanentlyDenied =>
+      'تم رفض إذن الموقع نهائياً. افتح الإعدادات للسماح به.';
+
+  @override
+  String get locationRequired =>
+      'اسمح بالوصول إلى موقعك لعرض الصيدليات القريبة.';
+
+  @override
+  String get retryLocation => 'حاول مرة أخرى';
+
+  @override
+  String get openSettings => 'فتح الإعدادات';
+
+  @override
+  String get openSettingsFailed => 'تعذر فتح إعدادات الموقع';
+
+  @override
+  String get noNearbyPharmacies => 'لا توجد صيدليات ذات مواقع صحيحة ضمن 15 كم.';
+
+  @override
+  String get pharmacyLoadFailed => 'تعذر تحميل الصيدليات القريبة';
+
+  @override
   String locationRequestFailed(Object error) {
     return 'تعذر تحديد موقعك: $error';
   }
 
   @override
-  String get withinFiveKm => 'ضمن 5 كم';
+  String get within15Km => 'ضمن 15 كم';
 
   @override
-  String get allPharmacies => 'كل الصيدليات';
+  String get reviewsTitle => 'تقييمات العملاء';
+
+  @override
+  String get noReviews => 'لا توجد تقييمات بعد';
+
+  @override
+  String reviewsLoadFailed(Object error) {
+    return 'تعذر تحميل التقييمات: $error';
+  }
+
+  @override
+  String get ratePharmacy => 'قيّم الصيدلية';
+
+  @override
+  String get reviewCommentHint => 'اكتب تجربتك (اختياري)';
+
+  @override
+  String get submitReview => 'إرسال التقييم';
+
+  @override
+  String get reviewSubmitted => 'شكراً لك، تم إرسال تقييمك.';
+
+  @override
+  String get reviewAlreadySubmitted => 'سبق أن قيّمت هذا الطلب.';
+
+  @override
+  String get manualReturnSubmitted => 'تم إرسال طلب الإرجاع للمراجعة اليدوية.';
 
   @override
   String get searchMedicineHint =>
@@ -276,12 +319,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get fastDeliveryHint => 'صيدليات ذات سرعة توصيل عالية قريبة منك';
-
-  @override
-  String get digitalPaymentOnly => 'دفع إلكتروني (InstaPay / فودافون كاش)';
-
-  @override
-  String get digitalPaymentHint => 'صيدليات تقبل الدفع الرقمي اللحظي';
 
   @override
   String get distanceFilter => 'نطاق المسافة';
@@ -368,4 +405,120 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get customerAccount => 'حساب العميل';
+
+  @override
+  String get homeTab => 'الرئيسية';
+
+  @override
+  String get conversationsTab => 'المحادثات';
+
+  @override
+  String get profileTitle => 'حسابي الشخصي';
+
+  @override
+  String get profileSubtitle => 'إدارة بياناتك وطلباتك وإعدادات الأمان';
+
+  @override
+  String get previousOrders => 'طلباتي السابقة';
+
+  @override
+  String get viewAllOrders => 'عرض الكل';
+
+  @override
+  String get noPreviousOrders => 'لا توجد طلبات سابقة';
+
+  @override
+  String get ordersLoading => 'جارٍ تحميل الطلبات...';
+
+  @override
+  String get ordersLoadFailed => 'تعذر تحميل الطلبات';
+
+  @override
+  String get retry => 'إعادة المحاولة';
+
+  @override
+  String get accountSecurity => 'إعدادات الحساب والأمان';
+
+  @override
+  String get securitySubtitle => 'تعديل بيانات الهاتف والتحكم في وسائل الحماية';
+
+  @override
+  String get editProfile => 'تعديل البيانات';
+
+  @override
+  String get saveChanges => 'حفظ التغييرات';
+
+  @override
+  String get profileFullName => 'الاسم الكامل';
+
+  @override
+  String get phoneNumber => 'رقم الهاتف';
+
+  @override
+  String get emailAddress => 'البريد الإلكتروني';
+
+  @override
+  String get emailVerified => 'موثق';
+
+  @override
+  String memberSince(Object date) {
+    return 'عضو منذ $date';
+  }
+
+  @override
+  String get changePassword => 'تغيير كلمة المرور';
+
+  @override
+  String get currentPassword => 'كلمة المرور الحالية';
+
+  @override
+  String get newPassword => 'كلمة المرور الجديدة';
+
+  @override
+  String get confirmNewPassword => 'تأكيد كلمة المرور الجديدة';
+
+  @override
+  String get passwordMismatch => 'كلمتا المرور غير متطابقتين';
+
+  @override
+  String get passwordTooShort => 'يجب أن تتكون كلمة المرور من 6 أحرف على الأقل';
+
+  @override
+  String get profileSaved => 'تم حفظ بياناتك بنجاح';
+
+  @override
+  String get passwordChanged => 'تم تغيير كلمة المرور بنجاح';
+
+  @override
+  String get nameRequired => 'يرجى إدخال الاسم الكامل';
+
+  @override
+  String get phoneInvalid => 'يرجى إدخال رقم هاتف صحيح';
+
+  @override
+  String get profileMissing => 'تعذر العثور على ملفك الشخصي المحفوظ';
+
+  @override
+  String get passwordProviderUnavailable =>
+      'تغيير كلمة المرور غير متاح لهذا الحساب';
+
+  @override
+  String get invalidCurrentPassword => 'كلمة المرور الحالية غير صحيحة';
+
+  @override
+  String get reauthenticationRequired =>
+      'يرجى تسجيل الدخول مجدداً قبل تغيير كلمة المرور';
+
+  @override
+  String get weakPassword => 'كلمة المرور ضعيفة، اختر كلمة مرور أقوى';
+
+  @override
+  String get profileNetworkError =>
+      'تعذر الاتصال بالخدمة. تحقق من اتصال الإنترنت وحاول مجدداً';
+
+  @override
+  String get profileGenericError => 'تعذر إكمال العملية. حاول مجدداً';
+
+  @override
+  String get profileLoadFailed => 'تعذر تحميل بيانات الحساب';
 }

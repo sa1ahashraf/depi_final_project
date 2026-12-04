@@ -27,7 +27,6 @@ void main() {
       expect(filters.openOnly, false);
       expect(filters.verifiedOnly, false);
       expect(filters.fastDeliveryOnly, false);
-      expect(filters.digitalPaymentOnly, false);
       expect(filters.medicineForm, isNull);
     });
 
@@ -58,10 +57,7 @@ void main() {
         deliveryMinutes: 20,
       );
 
-      final updated = result.copyWith(
-        lowestPrice: 40.0,
-        deliveryMinutes: 15,
-      );
+      final updated = result.copyWith(lowestPrice: 40.0, deliveryMinutes: 15);
 
       expect(updated.lowestPrice, 40.0);
       expect(updated.deliveryMinutes, 15);

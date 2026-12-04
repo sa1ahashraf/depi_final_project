@@ -5,6 +5,7 @@ import 'package:depi_final_project/core/theme/app_colors.dart';
 import 'package:depi_final_project/core/theme/app_styles.dart';
 import 'package:depi_final_project/core/utils/localized_currency.dart';
 import 'package:depi_final_project/features/customer/orders/data/models/order_display_helpers.dart';
+
 import 'order_status_badge.dart';
 
 class OrderHistoryCard extends StatelessWidget {
@@ -25,6 +26,7 @@ class OrderHistoryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final pharmacyName = OrderDisplayHelpers.resolvePharmacyName(
       order.pharmacyId,
+      pharmacyName: order.pharmacyName,
     );
     final orderCode = OrderDisplayHelpers.shortOrderCode(order.id);
     final payable = OrderDisplayHelpers.finalPayableTotal(order);
@@ -169,6 +171,19 @@ class OrderHistoryCard extends StatelessWidget {
                   ),
                 ],
 
+                if (order.needsPharmacyConfirmation)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 4),
+                    child: Text(
+                      'السعر والتوفر تقديريان حتى تأكيد الصيدلية.',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: Color(0xFF92400E),
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+
                 const SizedBox(height: 10),
 
                 // Footer: Total + Actions
@@ -185,7 +200,9 @@ class OrderHistoryCard extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            'الإجمالي (شامل التوصيل)',
+                            order.needsPharmacyConfirmation
+                                ? 'الإجمالي التقديري (شامل التوصيل)'
+                                : 'الإجمالي (شامل التوصيل)',
                             style: AppTextStyles.labelSmall.copyWith(
                               color: const Color(0xFF64748B),
                               fontSize: 10.5,
@@ -252,7 +269,9 @@ class OrderHistoryCard extends StatelessWidget {
                               ),
                               style: OutlinedButton.styleFrom(
                                 foregroundColor: AppColors.primary,
-                                side: const BorderSide(color: AppColors.primary),
+                                side: const BorderSide(
+                                  color: AppColors.primary,
+                                ),
                                 minimumSize: const Size(0, 36),
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 12,

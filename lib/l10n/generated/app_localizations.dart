@@ -200,18 +200,6 @@ abstract class AppLocalizations {
   /// **'Cash on delivery'**
   String get cashOnDelivery;
 
-  /// No description provided for @cardPaymob.
-  ///
-  /// In en, this message translates to:
-  /// **'Bank card (Paymob)'**
-  String get cardPaymob;
-
-  /// No description provided for @walletPaymob.
-  ///
-  /// In en, this message translates to:
-  /// **'Mobile wallet (Paymob / Vodafone Cash)'**
-  String get walletPaymob;
-
   /// No description provided for @invoiceSummary.
   ///
   /// In en, this message translates to:
@@ -461,7 +449,7 @@ abstract class AppLocalizations {
   /// No description provided for @locationUpdated.
   ///
   /// In en, this message translates to:
-  /// **'Location updated; pharmacies are sorted by distance'**
+  /// **'Location updated; showing pharmacies within 15 km'**
   String get locationUpdated;
 
   /// No description provided for @useMyLocation.
@@ -482,23 +470,113 @@ abstract class AppLocalizations {
   /// **'Location permission was denied'**
   String get locationPermissionDenied;
 
+  /// No description provided for @locationPermissionPermanentlyDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Location permission is permanently denied. Open settings to allow it.'**
+  String get locationPermissionPermanentlyDenied;
+
+  /// No description provided for @locationRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow location access to see nearby pharmacies.'**
+  String get locationRequired;
+
+  /// No description provided for @retryLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get retryLocation;
+
+  /// No description provided for @openSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Open settings'**
+  String get openSettings;
+
+  /// No description provided for @openSettingsFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open location settings'**
+  String get openSettingsFailed;
+
+  /// No description provided for @noNearbyPharmacies.
+  ///
+  /// In en, this message translates to:
+  /// **'No pharmacies with valid locations were found within 15 km.'**
+  String get noNearbyPharmacies;
+
+  /// No description provided for @pharmacyLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load nearby pharmacies'**
+  String get pharmacyLoadFailed;
+
   /// No description provided for @locationRequestFailed.
   ///
   /// In en, this message translates to:
   /// **'Could not determine your location: {error}'**
   String locationRequestFailed(Object error);
 
-  /// No description provided for @withinFiveKm.
+  /// No description provided for @within15Km.
   ///
   /// In en, this message translates to:
-  /// **'Within 5 km'**
-  String get withinFiveKm;
+  /// **'Within 15 km'**
+  String get within15Km;
 
-  /// No description provided for @allPharmacies.
+  /// No description provided for @reviewsTitle.
   ///
   /// In en, this message translates to:
-  /// **'All Pharmacies'**
-  String get allPharmacies;
+  /// **'Customer reviews'**
+  String get reviewsTitle;
+
+  /// No description provided for @noReviews.
+  ///
+  /// In en, this message translates to:
+  /// **'No reviews yet'**
+  String get noReviews;
+
+  /// No description provided for @reviewsLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load reviews: {error}'**
+  String reviewsLoadFailed(Object error);
+
+  /// No description provided for @ratePharmacy.
+  ///
+  /// In en, this message translates to:
+  /// **'Rate pharmacy'**
+  String get ratePharmacy;
+
+  /// No description provided for @reviewCommentHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Your experience (optional)'**
+  String get reviewCommentHint;
+
+  /// No description provided for @submitReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Submit review'**
+  String get submitReview;
+
+  /// No description provided for @reviewSubmitted.
+  ///
+  /// In en, this message translates to:
+  /// **'Thank you. Your review was submitted.'**
+  String get reviewSubmitted;
+
+  /// No description provided for @reviewAlreadySubmitted.
+  ///
+  /// In en, this message translates to:
+  /// **'You already reviewed this order.'**
+  String get reviewAlreadySubmitted;
+
+  /// No description provided for @manualReturnSubmitted.
+  ///
+  /// In en, this message translates to:
+  /// **'Your return request was sent for manual review.'**
+  String get manualReturnSubmitted;
 
   /// No description provided for @searchMedicineHint.
   ///
@@ -601,18 +679,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Show nearby pharmacies with faster delivery'**
   String get fastDeliveryHint;
-
-  /// No description provided for @digitalPaymentOnly.
-  ///
-  /// In en, this message translates to:
-  /// **'Digital payment (InstaPay / Vodafone Cash)'**
-  String get digitalPaymentOnly;
-
-  /// No description provided for @digitalPaymentHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Show pharmacies accepting digital payments'**
-  String get digitalPaymentHint;
 
   /// No description provided for @distanceFilter.
   ///
@@ -757,6 +823,228 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Customer account'**
   String get customerAccount;
+
+  /// No description provided for @homeTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Home'**
+  String get homeTab;
+
+  /// No description provided for @conversationsTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Conversations'**
+  String get conversationsTab;
+
+  /// No description provided for @profileTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'My profile'**
+  String get profileTitle;
+
+  /// No description provided for @profileSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage your details, orders, and security'**
+  String get profileSubtitle;
+
+  /// No description provided for @previousOrders.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous orders'**
+  String get previousOrders;
+
+  /// No description provided for @viewAllOrders.
+  ///
+  /// In en, this message translates to:
+  /// **'View all'**
+  String get viewAllOrders;
+
+  /// No description provided for @noPreviousOrders.
+  ///
+  /// In en, this message translates to:
+  /// **'No previous orders'**
+  String get noPreviousOrders;
+
+  /// No description provided for @ordersLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading orders...'**
+  String get ordersLoading;
+
+  /// No description provided for @ordersLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load orders'**
+  String get ordersLoadFailed;
+
+  /// No description provided for @retry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get retry;
+
+  /// No description provided for @accountSecurity.
+  ///
+  /// In en, this message translates to:
+  /// **'Account and security settings'**
+  String get accountSecurity;
+
+  /// No description provided for @securitySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Update your phone and manage account security'**
+  String get securitySubtitle;
+
+  /// No description provided for @editProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit profile'**
+  String get editProfile;
+
+  /// No description provided for @saveChanges.
+  ///
+  /// In en, this message translates to:
+  /// **'Save changes'**
+  String get saveChanges;
+
+  /// No description provided for @profileFullName.
+  ///
+  /// In en, this message translates to:
+  /// **'Full name'**
+  String get profileFullName;
+
+  /// No description provided for @phoneNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone number'**
+  String get phoneNumber;
+
+  /// No description provided for @emailAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Email address'**
+  String get emailAddress;
+
+  /// No description provided for @emailVerified.
+  ///
+  /// In en, this message translates to:
+  /// **'Verified'**
+  String get emailVerified;
+
+  /// No description provided for @memberSince.
+  ///
+  /// In en, this message translates to:
+  /// **'Member since {date}'**
+  String memberSince(Object date);
+
+  /// No description provided for @changePassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Change password'**
+  String get changePassword;
+
+  /// No description provided for @currentPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Current password'**
+  String get currentPassword;
+
+  /// No description provided for @newPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'New password'**
+  String get newPassword;
+
+  /// No description provided for @confirmNewPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm new password'**
+  String get confirmNewPassword;
+
+  /// No description provided for @passwordMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Passwords do not match'**
+  String get passwordMismatch;
+
+  /// No description provided for @passwordTooShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Password must be at least 6 characters'**
+  String get passwordTooShort;
+
+  /// No description provided for @profileSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Your profile was saved'**
+  String get profileSaved;
+
+  /// No description provided for @passwordChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Your password was changed'**
+  String get passwordChanged;
+
+  /// No description provided for @nameRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your full name'**
+  String get nameRequired;
+
+  /// No description provided for @phoneInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid phone number'**
+  String get phoneInvalid;
+
+  /// No description provided for @profileMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Your saved profile could not be found'**
+  String get profileMissing;
+
+  /// No description provided for @passwordProviderUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Password changes are unavailable for this account'**
+  String get passwordProviderUnavailable;
+
+  /// No description provided for @invalidCurrentPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'The current password is incorrect'**
+  String get invalidCurrentPassword;
+
+  /// No description provided for @reauthenticationRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Please sign in again before changing your password'**
+  String get reauthenticationRequired;
+
+  /// No description provided for @weakPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a stronger password'**
+  String get weakPassword;
+
+  /// No description provided for @profileNetworkError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not connect. Check your internet connection and try again'**
+  String get profileNetworkError;
+
+  /// No description provided for @profileGenericError.
+  ///
+  /// In en, this message translates to:
+  /// **'The operation could not be completed. Please try again'**
+  String get profileGenericError;
+
+  /// No description provided for @profileLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load account details'**
+  String get profileLoadFailed;
 }
 
 class _AppLocalizationsDelegate

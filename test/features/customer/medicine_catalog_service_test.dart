@@ -187,4 +187,19 @@ void main() {
       expect(stopwatch.elapsed, lessThan(const Duration(seconds: 10)));
     },
   );
+
+  test('rejects malformed catalog JSON after chunk boundaries', () async {
+    final malformedCatalog = jsonEncode(
+      List.generate(130, (index) => {'commercial_name_en': 'MEDICINE $index'}),
+    ).replaceFirst(']', ',]');
+    final client = MockClient((request) async {
+      if (request.url.toString() == MedicineApiService.endpointUrl) {
+        return http.Response(malformedCatalog, 200);
+      }
+      return http.Response('', 404);
+    });
+    final service = MedicineApiService(client: client);
+
+    await expectLater(service.loadUnifiedCatalog(), throwsFormatException);
+  });
 }
