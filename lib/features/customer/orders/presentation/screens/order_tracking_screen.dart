@@ -31,7 +31,7 @@ class OrderTrackingScreen extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      bottomNavigationBar: const CustomerBottomNavBar(currentIndex: 2),
+      bottomNavigationBar: const CustomerBottomNavBar(currentIndex: 1),
       appBar: AppBar(
         title: Text(
           'تتبع الطلب ${OrderDisplayHelpers.shortOrderCode(orderId)}',

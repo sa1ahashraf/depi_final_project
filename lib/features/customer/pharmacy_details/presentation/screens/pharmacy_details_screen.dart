@@ -106,7 +106,7 @@ class _PharmacyDetailsViewState extends State<_PharmacyDetailsView> {
 
     return Scaffold(
       backgroundColor: const Color(0xFFFAFCFC),
-      bottomNavigationBar: const CustomerBottomNavBar(currentIndex: 0),
+      bottomNavigationBar: const CustomerBottomNavBar(currentIndex: 1),
       body: SafeArea(
         child: BlocConsumer<PharmacyDetailsCubit, PharmacyDetailsState>(
           listener: (context, state) {

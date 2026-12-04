@@ -757,6 +757,228 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Customer account'**
   String get customerAccount;
+
+  /// No description provided for @homeTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Home'**
+  String get homeTab;
+
+  /// No description provided for @conversationsTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Conversations'**
+  String get conversationsTab;
+
+  /// No description provided for @profileTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'My profile'**
+  String get profileTitle;
+
+  /// No description provided for @profileSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage your details, orders, and security'**
+  String get profileSubtitle;
+
+  /// No description provided for @previousOrders.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous orders'**
+  String get previousOrders;
+
+  /// No description provided for @viewAllOrders.
+  ///
+  /// In en, this message translates to:
+  /// **'View all'**
+  String get viewAllOrders;
+
+  /// No description provided for @noPreviousOrders.
+  ///
+  /// In en, this message translates to:
+  /// **'No previous orders'**
+  String get noPreviousOrders;
+
+  /// No description provided for @ordersLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading orders...'**
+  String get ordersLoading;
+
+  /// No description provided for @ordersLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load orders'**
+  String get ordersLoadFailed;
+
+  /// No description provided for @retry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get retry;
+
+  /// No description provided for @accountSecurity.
+  ///
+  /// In en, this message translates to:
+  /// **'Account and security settings'**
+  String get accountSecurity;
+
+  /// No description provided for @securitySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Update your phone and manage account security'**
+  String get securitySubtitle;
+
+  /// No description provided for @editProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit profile'**
+  String get editProfile;
+
+  /// No description provided for @saveChanges.
+  ///
+  /// In en, this message translates to:
+  /// **'Save changes'**
+  String get saveChanges;
+
+  /// No description provided for @profileFullName.
+  ///
+  /// In en, this message translates to:
+  /// **'Full name'**
+  String get profileFullName;
+
+  /// No description provided for @phoneNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone number'**
+  String get phoneNumber;
+
+  /// No description provided for @emailAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Email address'**
+  String get emailAddress;
+
+  /// No description provided for @emailVerified.
+  ///
+  /// In en, this message translates to:
+  /// **'Verified'**
+  String get emailVerified;
+
+  /// No description provided for @memberSince.
+  ///
+  /// In en, this message translates to:
+  /// **'Member since {date}'**
+  String memberSince(Object date);
+
+  /// No description provided for @changePassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Change password'**
+  String get changePassword;
+
+  /// No description provided for @currentPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Current password'**
+  String get currentPassword;
+
+  /// No description provided for @newPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'New password'**
+  String get newPassword;
+
+  /// No description provided for @confirmNewPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm new password'**
+  String get confirmNewPassword;
+
+  /// No description provided for @passwordMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Passwords do not match'**
+  String get passwordMismatch;
+
+  /// No description provided for @passwordTooShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Password must be at least 6 characters'**
+  String get passwordTooShort;
+
+  /// No description provided for @profileSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Your profile was saved'**
+  String get profileSaved;
+
+  /// No description provided for @passwordChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Your password was changed'**
+  String get passwordChanged;
+
+  /// No description provided for @nameRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your full name'**
+  String get nameRequired;
+
+  /// No description provided for @phoneInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid phone number'**
+  String get phoneInvalid;
+
+  /// No description provided for @profileMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Your saved profile could not be found'**
+  String get profileMissing;
+
+  /// No description provided for @passwordProviderUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Password changes are unavailable for this account'**
+  String get passwordProviderUnavailable;
+
+  /// No description provided for @invalidCurrentPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'The current password is incorrect'**
+  String get invalidCurrentPassword;
+
+  /// No description provided for @reauthenticationRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Please sign in again before changing your password'**
+  String get reauthenticationRequired;
+
+  /// No description provided for @weakPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a stronger password'**
+  String get weakPassword;
+
+  /// No description provided for @profileNetworkError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not connect. Check your internet connection and try again'**
+  String get profileNetworkError;
+
+  /// No description provided for @profileGenericError.
+  ///
+  /// In en, this message translates to:
+  /// **'The operation could not be completed. Please try again'**
+  String get profileGenericError;
+
+  /// No description provided for @profileLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load account details'**
+  String get profileLoadFailed;
 }
 
 class _AppLocalizationsDelegate

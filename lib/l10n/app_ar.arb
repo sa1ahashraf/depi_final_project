@@ -169,5 +169,47 @@
         "type": "int"
       }
     }
-  }
+  },
+  "homeTab": "الرئيسية",
+  "conversationsTab": "المحادثات",
+  "profileTitle": "حسابي الشخصي",
+  "profileSubtitle": "إدارة بياناتك وطلباتك وإعدادات الأمان",
+  "previousOrders": "طلباتي السابقة",
+  "viewAllOrders": "عرض الكل",
+  "noPreviousOrders": "لا توجد طلبات سابقة",
+  "ordersLoading": "جارٍ تحميل الطلبات...",
+  "ordersLoadFailed": "تعذر تحميل الطلبات",
+  "retry": "إعادة المحاولة",
+  "accountSecurity": "إعدادات الحساب والأمان",
+  "securitySubtitle": "تعديل بيانات الهاتف والتحكم في وسائل الحماية",
+  "editProfile": "تعديل البيانات",
+  "saveChanges": "حفظ التغييرات",
+  "profileFullName": "الاسم الكامل",
+  "phoneNumber": "رقم الهاتف",
+  "emailAddress": "البريد الإلكتروني",
+  "emailVerified": "موثق",
+  "memberSince": "عضو منذ {date}",
+  "@memberSince": {
+    "placeholders": {
+      "date": {}
+    }
+  },
+  "changePassword": "تغيير كلمة المرور",
+  "currentPassword": "كلمة المرور الحالية",
+  "newPassword": "كلمة المرور الجديدة",
+  "confirmNewPassword": "تأكيد كلمة المرور الجديدة",
+  "passwordMismatch": "كلمتا المرور غير متطابقتين",
+  "passwordTooShort": "يجب أن تتكون كلمة المرور من 6 أحرف على الأقل",
+  "profileSaved": "تم حفظ بياناتك بنجاح",
+  "passwordChanged": "تم تغيير كلمة المرور بنجاح",
+  "nameRequired": "يرجى إدخال الاسم الكامل",
+  "phoneInvalid": "يرجى إدخال رقم هاتف صحيح",
+  "profileMissing": "تعذر العثور على ملفك الشخصي المحفوظ",
+  "passwordProviderUnavailable": "تغيير كلمة المرور غير متاح لهذا الحساب",
+  "invalidCurrentPassword": "كلمة المرور الحالية غير صحيحة",
+  "reauthenticationRequired": "يرجى تسجيل الدخول مجدداً قبل تغيير كلمة المرور",
+  "weakPassword": "كلمة المرور ضعيفة، اختر كلمة مرور أقوى",
+  "profileNetworkError": "تعذر الاتصال بالخدمة. تحقق من اتصال الإنترنت وحاول مجدداً",
+  "profileGenericError": "تعذر إكمال العملية. حاول مجدداً",
+  "profileLoadFailed": "تعذر تحميل بيانات الحساب"
 }

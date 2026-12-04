@@ -368,4 +368,120 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get customerAccount => 'حساب العميل';
+
+  @override
+  String get homeTab => 'الرئيسية';
+
+  @override
+  String get conversationsTab => 'المحادثات';
+
+  @override
+  String get profileTitle => 'حسابي الشخصي';
+
+  @override
+  String get profileSubtitle => 'إدارة بياناتك وطلباتك وإعدادات الأمان';
+
+  @override
+  String get previousOrders => 'طلباتي السابقة';
+
+  @override
+  String get viewAllOrders => 'عرض الكل';
+
+  @override
+  String get noPreviousOrders => 'لا توجد طلبات سابقة';
+
+  @override
+  String get ordersLoading => 'جارٍ تحميل الطلبات...';
+
+  @override
+  String get ordersLoadFailed => 'تعذر تحميل الطلبات';
+
+  @override
+  String get retry => 'إعادة المحاولة';
+
+  @override
+  String get accountSecurity => 'إعدادات الحساب والأمان';
+
+  @override
+  String get securitySubtitle => 'تعديل بيانات الهاتف والتحكم في وسائل الحماية';
+
+  @override
+  String get editProfile => 'تعديل البيانات';
+
+  @override
+  String get saveChanges => 'حفظ التغييرات';
+
+  @override
+  String get profileFullName => 'الاسم الكامل';
+
+  @override
+  String get phoneNumber => 'رقم الهاتف';
+
+  @override
+  String get emailAddress => 'البريد الإلكتروني';
+
+  @override
+  String get emailVerified => 'موثق';
+
+  @override
+  String memberSince(Object date) {
+    return 'عضو منذ $date';
+  }
+
+  @override
+  String get changePassword => 'تغيير كلمة المرور';
+
+  @override
+  String get currentPassword => 'كلمة المرور الحالية';
+
+  @override
+  String get newPassword => 'كلمة المرور الجديدة';
+
+  @override
+  String get confirmNewPassword => 'تأكيد كلمة المرور الجديدة';
+
+  @override
+  String get passwordMismatch => 'كلمتا المرور غير متطابقتين';
+
+  @override
+  String get passwordTooShort => 'يجب أن تتكون كلمة المرور من 6 أحرف على الأقل';
+
+  @override
+  String get profileSaved => 'تم حفظ بياناتك بنجاح';
+
+  @override
+  String get passwordChanged => 'تم تغيير كلمة المرور بنجاح';
+
+  @override
+  String get nameRequired => 'يرجى إدخال الاسم الكامل';
+
+  @override
+  String get phoneInvalid => 'يرجى إدخال رقم هاتف صحيح';
+
+  @override
+  String get profileMissing => 'تعذر العثور على ملفك الشخصي المحفوظ';
+
+  @override
+  String get passwordProviderUnavailable =>
+      'تغيير كلمة المرور غير متاح لهذا الحساب';
+
+  @override
+  String get invalidCurrentPassword => 'كلمة المرور الحالية غير صحيحة';
+
+  @override
+  String get reauthenticationRequired =>
+      'يرجى تسجيل الدخول مجدداً قبل تغيير كلمة المرور';
+
+  @override
+  String get weakPassword => 'كلمة المرور ضعيفة، اختر كلمة مرور أقوى';
+
+  @override
+  String get profileNetworkError =>
+      'تعذر الاتصال بالخدمة. تحقق من اتصال الإنترنت وحاول مجدداً';
+
+  @override
+  String get profileGenericError => 'تعذر إكمال العملية. حاول مجدداً';
+
+  @override
+  String get profileLoadFailed => 'تعذر تحميل بيانات الحساب';
 }

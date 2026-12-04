@@ -9,6 +9,7 @@ import 'package:depi_final_project/features/chat/logic/cubits/chat_cubit.dart';
 import 'package:depi_final_project/features/chat/logic/cubits/chat_state.dart';
 import 'package:depi_final_project/features/chat/presentation/widgets/chat_conversation_tile.dart';
 import 'package:depi_final_project/core/routing/app_router.dart';
+import 'package:depi_final_project/features/customer/shared/widgets/customer_bottom_nav_bar.dart';
 
 class ConversationsScreen extends StatefulWidget {
   const ConversationsScreen({super.key});
@@ -77,6 +78,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
           ),
         ],
       ),
+      bottomNavigationBar: const CustomerBottomNavBar(currentIndex: 2),
       body: SafeArea(
         top: false,
         child: BlocConsumer<ChatCubit, ChatState>(

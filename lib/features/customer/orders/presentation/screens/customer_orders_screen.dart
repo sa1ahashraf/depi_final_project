@@ -22,7 +22,7 @@ class CustomerOrdersScreen extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     return Scaffold(
       backgroundColor: AppColors.background,
-      bottomNavigationBar: const CustomerBottomNavBar(currentIndex: 2),
+      bottomNavigationBar: const CustomerBottomNavBar(currentIndex: 1),
       appBar: AppBar(
         title: Text(l10n.orderHistoryTitle),
         actions: [

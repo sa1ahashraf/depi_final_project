@@ -369,4 +369,122 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get customerAccount => 'Customer account';
+
+  @override
+  String get homeTab => 'Home';
+
+  @override
+  String get conversationsTab => 'Conversations';
+
+  @override
+  String get profileTitle => 'My profile';
+
+  @override
+  String get profileSubtitle => 'Manage your details, orders, and security';
+
+  @override
+  String get previousOrders => 'Previous orders';
+
+  @override
+  String get viewAllOrders => 'View all';
+
+  @override
+  String get noPreviousOrders => 'No previous orders';
+
+  @override
+  String get ordersLoading => 'Loading orders...';
+
+  @override
+  String get ordersLoadFailed => 'Could not load orders';
+
+  @override
+  String get retry => 'Retry';
+
+  @override
+  String get accountSecurity => 'Account and security settings';
+
+  @override
+  String get securitySubtitle =>
+      'Update your phone and manage account security';
+
+  @override
+  String get editProfile => 'Edit profile';
+
+  @override
+  String get saveChanges => 'Save changes';
+
+  @override
+  String get profileFullName => 'Full name';
+
+  @override
+  String get phoneNumber => 'Phone number';
+
+  @override
+  String get emailAddress => 'Email address';
+
+  @override
+  String get emailVerified => 'Verified';
+
+  @override
+  String memberSince(Object date) {
+    return 'Member since $date';
+  }
+
+  @override
+  String get changePassword => 'Change password';
+
+  @override
+  String get currentPassword => 'Current password';
+
+  @override
+  String get newPassword => 'New password';
+
+  @override
+  String get confirmNewPassword => 'Confirm new password';
+
+  @override
+  String get passwordMismatch => 'Passwords do not match';
+
+  @override
+  String get passwordTooShort => 'Password must be at least 6 characters';
+
+  @override
+  String get profileSaved => 'Your profile was saved';
+
+  @override
+  String get passwordChanged => 'Your password was changed';
+
+  @override
+  String get nameRequired => 'Enter your full name';
+
+  @override
+  String get phoneInvalid => 'Enter a valid phone number';
+
+  @override
+  String get profileMissing => 'Your saved profile could not be found';
+
+  @override
+  String get passwordProviderUnavailable =>
+      'Password changes are unavailable for this account';
+
+  @override
+  String get invalidCurrentPassword => 'The current password is incorrect';
+
+  @override
+  String get reauthenticationRequired =>
+      'Please sign in again before changing your password';
+
+  @override
+  String get weakPassword => 'Choose a stronger password';
+
+  @override
+  String get profileNetworkError =>
+      'Could not connect. Check your internet connection and try again';
+
+  @override
+  String get profileGenericError =>
+      'The operation could not be completed. Please try again';
+
+  @override
+  String get profileLoadFailed => 'Could not load account details';
 }

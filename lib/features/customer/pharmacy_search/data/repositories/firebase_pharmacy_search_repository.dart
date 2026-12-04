@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:depi_final_project/core/constants/firestore_collections.dart';
 import 'package:depi_final_project/core/constants/firestore_fields.dart';
@@ -10,9 +11,12 @@ import 'pharmacy_search_repository.dart';
 
 class FirebasePharmacySearchRepository implements PharmacySearchRepository {
   final FirebaseFirestore _firestore;
+  final FirebaseAuth? firebaseAuth;
 
-  FirebasePharmacySearchRepository({FirebaseFirestore? firestore})
-    : _firestore = firestore ?? FirebaseFirestore.instance;
+  FirebasePharmacySearchRepository({
+    FirebaseFirestore? firestore,
+    this.firebaseAuth,
+  }) : _firestore = firestore ?? FirebaseFirestore.instance;
 
   static final List<PharmacyDetailModel> defaultPharmacies = [
     PharmacyDetailModel(
@@ -132,32 +136,36 @@ class FirebasePharmacySearchRepository implements PharmacySearchRepository {
   Stream<List<PharmacyDetailModel>> getPharmaciesStream() async* {
     final pharmaciesById = <String, PharmacyDetailModel>{};
     var hasEmittedInitialSnapshot = false;
-    await for (final snapshot
-        in _firestore
-            .collection(FirestoreCollections.pharmacies)
-            .where(FirestoreFields.isActive, isEqualTo: true)
-            .snapshots()) {
-      final changes = snapshot.docChanges;
-      if (hasEmittedInitialSnapshot && changes.isEmpty) continue;
-      for (var index = 0; index < changes.length; index++) {
-        final change = changes[index];
-        if (change.type == DocumentChangeType.removed) {
-          pharmaciesById.remove(change.doc.id);
-        } else {
-          final data = change.doc.data();
-          if (data == null) {
+    try {
+      await for (final snapshot
+          in _firestore
+              .collection(FirestoreCollections.pharmacies)
+              .where(FirestoreFields.isActive, isEqualTo: true)
+              .snapshots()) {
+        final changes = snapshot.docChanges;
+        if (hasEmittedInitialSnapshot && changes.isEmpty) continue;
+        for (var index = 0; index < changes.length; index++) {
+          final change = changes[index];
+          if (change.type == DocumentChangeType.removed) {
             pharmaciesById.remove(change.doc.id);
           } else {
-            pharmaciesById[change.doc.id] = PharmacyDetailModel.fromMap(
-              data,
-              documentId: change.doc.id,
-            );
+            final data = change.doc.data();
+            if (data == null) {
+              pharmaciesById.remove(change.doc.id);
+            } else {
+              pharmaciesById[change.doc.id] = PharmacyDetailModel.fromMap(
+                data,
+                documentId: change.doc.id,
+              );
+            }
           }
+          await _yieldToWeb(index);
         }
-        await _yieldToWeb(index);
+        hasEmittedInitialSnapshot = true;
+        yield List.unmodifiable(pharmaciesById.values);
       }
-      hasEmittedInitialSnapshot = true;
-      yield List.unmodifiable(pharmaciesById.values);
+    } on FirebaseException catch (error) {
+      if (!_isExpectedSignOutPermissionDenied(error)) rethrow;
     }
   }
 
@@ -165,32 +173,50 @@ class FirebasePharmacySearchRepository implements PharmacySearchRepository {
   Stream<List<PharmacyInventoryItemModel>> getAllInventoriesStream() async* {
     final inventoryById = <String, PharmacyInventoryItemModel>{};
     var hasEmittedInitialSnapshot = false;
-    await for (final snapshot
-        in _firestore
-            .collection(FirestoreCollections.inventory)
-            .where(FirestoreFields.publicVisible, isEqualTo: true)
-            .snapshots()) {
-      final changes = snapshot.docChanges;
-      if (hasEmittedInitialSnapshot && changes.isEmpty) continue;
-      for (var index = 0; index < changes.length; index++) {
-        final change = changes[index];
-        if (change.type == DocumentChangeType.removed) {
-          inventoryById.remove(change.doc.id);
-        } else {
-          final data = change.doc.data();
-          if (data == null) {
+    try {
+      await for (final snapshot
+          in _firestore
+              .collection(FirestoreCollections.inventory)
+              .where(FirestoreFields.publicVisible, isEqualTo: true)
+              .snapshots()) {
+        final changes = snapshot.docChanges;
+        if (hasEmittedInitialSnapshot && changes.isEmpty) continue;
+        for (var index = 0; index < changes.length; index++) {
+          final change = changes[index];
+          if (change.type == DocumentChangeType.removed) {
             inventoryById.remove(change.doc.id);
           } else {
-            inventoryById[change.doc.id] = PharmacyInventoryItemModel.fromMap(
-              data,
-              documentId: change.doc.id,
-            );
+            final data = change.doc.data();
+            if (data == null) {
+              inventoryById.remove(change.doc.id);
+            } else {
+              inventoryById[change.doc.id] = PharmacyInventoryItemModel.fromMap(
+                data,
+                documentId: change.doc.id,
+              );
+            }
           }
+          await _yieldToWeb(index);
         }
-        await _yieldToWeb(index);
+        hasEmittedInitialSnapshot = true;
+        yield List.unmodifiable(inventoryById.values);
       }
-      hasEmittedInitialSnapshot = true;
-      yield List.unmodifiable(inventoryById.values);
+    } on FirebaseException catch (error) {
+      if (!_isExpectedSignOutPermissionDenied(error)) rethrow;
+    }
+  }
+
+  bool _isExpectedSignOutPermissionDenied(FirebaseException error) {
+    if (error.code != 'permission-denied') return false;
+    final auth = firebaseAuth ?? _tryGetFirebaseAuth();
+    return auth != null && auth.currentUser == null;
+  }
+
+  FirebaseAuth? _tryGetFirebaseAuth() {
+    try {
+      return FirebaseAuth.instance;
+    } on FirebaseException {
+      return null;
     }
   }
 

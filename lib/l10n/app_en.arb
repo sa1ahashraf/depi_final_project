@@ -169,5 +169,47 @@
         "type": "int"
       }
     }
-  }
+  },
+  "homeTab": "Home",
+  "conversationsTab": "Conversations",
+  "profileTitle": "My profile",
+  "profileSubtitle": "Manage your details, orders, and security",
+  "previousOrders": "Previous orders",
+  "viewAllOrders": "View all",
+  "noPreviousOrders": "No previous orders",
+  "ordersLoading": "Loading orders...",
+  "ordersLoadFailed": "Could not load orders",
+  "retry": "Retry",
+  "accountSecurity": "Account and security settings",
+  "securitySubtitle": "Update your phone and manage account security",
+  "editProfile": "Edit profile",
+  "saveChanges": "Save changes",
+  "profileFullName": "Full name",
+  "phoneNumber": "Phone number",
+  "emailAddress": "Email address",
+  "emailVerified": "Verified",
+  "memberSince": "Member since {date}",
+  "@memberSince": {
+    "placeholders": {
+      "date": {}
+    }
+  },
+  "changePassword": "Change password",
+  "currentPassword": "Current password",
+  "newPassword": "New password",
+  "confirmNewPassword": "Confirm new password",
+  "passwordMismatch": "Passwords do not match",
+  "passwordTooShort": "Password must be at least 6 characters",
+  "profileSaved": "Your profile was saved",
+  "passwordChanged": "Your password was changed",
+  "nameRequired": "Enter your full name",
+  "phoneInvalid": "Enter a valid phone number",
+  "profileMissing": "Your saved profile could not be found",
+  "passwordProviderUnavailable": "Password changes are unavailable for this account",
+  "invalidCurrentPassword": "The current password is incorrect",
+  "reauthenticationRequired": "Please sign in again before changing your password",
+  "weakPassword": "Choose a stronger password",
+  "profileNetworkError": "Could not connect. Check your internet connection and try again",
+  "profileGenericError": "The operation could not be completed. Please try again",
+  "profileLoadFailed": "Could not load account details"
 }
